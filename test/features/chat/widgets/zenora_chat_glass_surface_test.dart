@@ -4,7 +4,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_gla
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_glass_icon_button.dart';
 
 void main() {
-  testWidgets('soft glass surface composes a feathered backdrop halo', (tester) async {
+  testWidgets('feathered glass surface uses a single backdrop filter', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -30,7 +30,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(BackdropFilter), findsNWidgets(2));
+    expect(find.byType(BackdropFilter), findsOneWidget);
     expect(find.text('Message'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -127,7 +127,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('glass icon button keeps a 48dp touch target and responds', (tester) async {
+  testWidgets('glass icon button reuses the shared backdrop and responds', (tester) async {
     var taps = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -143,7 +143,7 @@ void main() {
       ),
     );
     expect(tester.getSize(find.byTooltip('Back')), const Size(48, 48));
-    expect(find.byType(BackdropFilter), findsNWidgets(2));
+    expect(find.byType(BackdropFilter), findsNothing);
     await tester.tap(find.byTooltip('Back'));
     expect(taps, 1);
     expect(tester.takeException(), isNull);
