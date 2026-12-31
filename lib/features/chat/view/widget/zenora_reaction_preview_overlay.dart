@@ -507,6 +507,12 @@ class _ZenoraReactionPreviewOverlayState
               )
             : baseSurface;
     final displayTotal = _total > 0 ? _total : widget.initialTotal;
+    final hasCounter = widget.showCounter && displayTotal > 0;
+    final hasAvatars = visibleUsers.isNotEmpty;
+    final trailingInset = ZenoraReactionLayout.trailingInset(
+      hasAvatars: hasAvatars,
+      hasCounter: hasCounter,
+    );
     final capsuleHeight = widget.capsuleAnchorRect.height;
     final avatarExtent = math.min(
       ZenoraReactionLayout.avatarSize.toDouble(),
@@ -528,7 +534,10 @@ class _ZenoraReactionPreviewOverlayState
           filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
           child: Container(
             key: const ValueKey<String>('reaction-preview-capsule-surface'),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: EdgeInsetsDirectional.only(
+              start: ZenoraReactionLayout.leadingInset,
+              end: trailingInset,
+            ),
             decoration: BoxDecoration(
               color: capsuleSurface,
               borderRadius: BorderRadius.circular(capsuleHeight / 2),
@@ -567,7 +576,7 @@ class _ZenoraReactionPreviewOverlayState
                     ),
                   ),
                 ),
-                if (widget.showCounter && displayTotal > 0) ...[
+                if (hasCounter) ...[
                   const SizedBox(width: 2),
                   Text(
                     _formatReactionCount(displayTotal),
