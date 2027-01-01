@@ -1141,7 +1141,10 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
                   previewUrl: preview != gif.url ? preview : null,
                   uploadId: gif.uploadId,
                   fit: BoxFit.cover,
-                  autoDownload: true,
+                  // Picker tiles must remain poster-only. Sending uses the upload ID;
+                  // it does not require downloading every original GIF in the grid.
+                  autoDownload: false,
+                  manualDownload: true,
                   onDownloaded: (path) {
                     if (gif.uploadId <= 0 || _downloadedPaths[gif.uploadId] == path) return;
                     if (!mounted) return;
