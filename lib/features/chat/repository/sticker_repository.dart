@@ -14,19 +14,9 @@ class StickerRepository {
   StickerRepository({ZenoraApiClient? client})
       : _client = client ?? ZenoraApiClient.instance;
 
-  static const String _cacheBoxName = 'zenora-media-library-cache';
+  static const String _cacheBoxName = 'zenora-sticker-library-cache';
 
-  static String _stableHash(String value) {
-    var hash = 0x811c9dc5;
-    for (final unit in value.codeUnits) {
-      hash ^= unit;
-      hash = (hash * 0x01000193) & 0xFFFFFFFF;
-    }
-    return hash.toRadixString(16).padLeft(8, '0');
-  }
-
-  String get _cacheKey =>
-      'stickers:${_stableHash(_client.sessionToken.trim().isEmpty ? 'guest' : _client.sessionToken.trim())}';
+  Future<String> get _cacheKey async => 'stickers:${await _client.localCacheIdentity}';
 
   Future<Box<String>> _cacheBox() async {
     if (!Hive.isBoxOpen(_cacheBoxName)) {
@@ -67,7 +57,8 @@ class StickerRepository {
   Future<StickerCatalog?> loadCachedCatalog() async {
     try {
       final box = await _cacheBox();
-      final raw = box.get(_cacheKey);
+      final key = await _cacheKey;
+      final raw = box.get(key);
       if (raw == null || raw.isEmpty) return null;
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
@@ -82,7 +73,8 @@ class StickerRepository {
     final payload = await _client.fetchStickerCatalog();
     try {
       final box = await _cacheBox();
-      await box.put(_cacheKey, jsonEncode(payload));
+      final key = await _cacheKey;
+      await box.put(key, jsonEncode(payload));
     } catch (_) {
       // A storage failure must not block a successful online catalog load.
     }
@@ -111,7 +103,8 @@ class StickerRepository {
     // preferences, so an offline reopen reflects the last confirmed change.
     try {
       final box = await _cacheBox();
-      final existing = box.get(_cacheKey);
+      final key = await _cacheKey;
+      final existing = box.get(key);
       if (existing != null && existing.isNotEmpty) {
         final decoded = jsonDecode(existing);
         if (decoded is Map) {
@@ -121,7 +114,7 @@ class StickerRepository {
             'recent': saved.recent,
             'enabled_packs': saved.enabledPacks,
           };
-          await box.put(_cacheKey, jsonEncode(updated));
+          await box.put(key, jsonEncode(updated));
         }
       }
     } catch (_) {}
