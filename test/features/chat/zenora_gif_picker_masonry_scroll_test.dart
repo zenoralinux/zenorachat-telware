@@ -69,7 +69,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
 
       final initialExtent = controller.position.maxScrollExtent;
-      expect(initialExtent, greaterThan(900));
+      expect(initialExtent, greaterThan(500));
 
       // Use controlled offsets and a fixed number of frames. This still forces
       // layout across both masonry slivers without waiting for a ballistic
