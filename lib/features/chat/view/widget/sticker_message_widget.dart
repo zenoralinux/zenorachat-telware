@@ -55,7 +55,6 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath || oldWidget.url != widget.url) {
       _filePath = _existingPath(widget.filePath);
-      _stickerCompositionReady = false;
       if (_filePath == null && widget.url?.isNotEmpty == true) {
         _scheduleAutomaticDownload();
       }
