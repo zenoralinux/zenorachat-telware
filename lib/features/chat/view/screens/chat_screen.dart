@@ -1404,7 +1404,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   }
 
   bool _handleChatUserScroll(UserScrollNotification notification) {
-    if (notification.direction != ScrollDirection.idle) {
+    // Ignore nested scrollers embedded in message content. Only a genuine
+    // gesture on the primary message viewport can request another history page.
+    if (notification.depth == 0 &&
+        notification.direction != ScrollDirection.idle) {
       _scheduleAutoHistoryLoadCheck();
     }
     return false;
