@@ -108,9 +108,18 @@ class MediaPreviewCache {
       // and WebP sources use the same shared animation budget as video tiles.
       final isVideo = hasVideoExtension ||
           (!isGifFile && !isWebpFile && normalizedMime.startsWith('video/'));
-      final isAnimatedImage = isGifFile || isWebpFile ||
-          (!hasVideoExtension &&
-              (normalizedMime == 'image/gif' || normalizedMime == 'image/webp'));
+      // Do not reserve an animation slot for ordinary single-frame WebP
+      // images. The header is inspected in an isolate without decoding pixels.
+      final isAnimatedWebp = isWebpFile
+          ? await compute<String, bool>(
+              _isAnimatedWebpInWorker,
+              source.path,
+              debugLabel: 'Zenora WebP animation metadata',
+            )
+          : false;
+      final isAnimatedImage = isGifFile ||
+          normalizedMime == 'image/gif' ||
+          isAnimatedWebp;
 
       final poster = File(
         p.join(directory.path, '${key}.poster.${isVideo ? 'jpg' : 'png'}'),
@@ -349,7 +358,9 @@ bool _createImagePosterInWorker(Map<String, Object> input) {
     final destination = File(input['destinationPath']! as String);
     final maxEdge = input['maxEdge']! as int;
     final bytes = source.readAsBytesSync();
-    final decoded = img.decodeImage(bytes);
+    // Decode only the first frame for the static cached poster. Full source
+    // animation playback is controlled separately by MediaAnimationCoordinator.
+    final decoded = img.decodeImage(bytes, frame: 0);
     if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
       return false;
     }
@@ -371,6 +382,18 @@ bool _createImagePosterInWorker(Map<String, Object> input) {
     destination.parent.createSync(recursive: true);
     destination.writeAsBytesSync(png, flush: true);
     return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// WebP's header provides an animation flag without allocating frame pixels.
+bool _isAnimatedWebpInWorker(String sourcePath) {
+  try {
+    final bytes = File(sourcePath).readAsBytesSync();
+    final decoder = img.WebPDecoder();
+    final info = decoder.startDecode(bytes);
+    return info?.hasAnimation == true;
   } catch (_) {
     return false;
   }
