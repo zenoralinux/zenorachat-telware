@@ -7,6 +7,7 @@ import 'package:fvp/mdk.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:telware_cross_platform/core/services/zenora_animated_media_playback_manager.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_alpha_skeleton.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
@@ -22,6 +23,9 @@ class ZenoraPickerVideoPreview extends StatefulWidget {
     required this.cacheKey,
     this.filePath,
     this.previewUrl,
+    this.downloadUrl,
+    this.fileName = '',
+    this.uploadId = 0,
     this.isActive = true,
     this.fit = BoxFit.contain,
     this.maxTexturePixels = 224,
@@ -33,6 +37,9 @@ class ZenoraPickerVideoPreview extends StatefulWidget {
   final String cacheKey;
   final String? filePath;
   final String? previewUrl;
+  final String? downloadUrl;
+  final String fileName;
+  final int uploadId;
   final bool isActive;
   final BoxFit fit;
   final int? maxTexturePixels;
@@ -91,6 +98,9 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
     super.didUpdateWidget(oldWidget);
     final sourceChanged = oldWidget.url != widget.url ||
         oldWidget.filePath != widget.filePath ||
+        oldWidget.downloadUrl != widget.downloadUrl ||
+        oldWidget.fileName != widget.fileName ||
+        oldWidget.uploadId != widget.uploadId ||
         oldWidget.cacheKey != widget.cacheKey ||
         oldWidget.maxTexturePixels != widget.maxTexturePixels;
     if (sourceChanged) {
@@ -163,9 +173,55 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
     );
   }
 
-  Future<void> _ensurePoster() async {
+  bool get _hasProtectedDownloadUrl {
+    final value = (widget.downloadUrl ?? '').trim();
+    final uri = Uri.tryParse(value);
+    return uri != null && uri.path.endsWith('/api/media_download.php');
+  }
+
+  String get _protectedCacheKey =>
+      widget.uploadId > 0 ? 'gif-' + widget.uploadId.toString() : widget.cacheKey;
+
+  Future<String> _resolvePlaybackSource(String fallback, int generation) async {
+    final local = (widget.filePath ?? '').trim();
+    if (local.isNotEmpty && await File(local).exists()) return local;
+    if (!_hasProtectedDownloadUrl) return fallback;
+
+    final protectedUrl = widget.downloadUrl!.trim();
+    final cached = await ZenoraApiClient.instance.cachedProtectedMediaPath(
+      url: protectedUrl,
+      cacheKey: _protectedCacheKey,
+      fileName: widget.fileName,
+    );
+    if (cached != null && await File(cached).exists()) return cached;
+    if (!mounted || generation != _generation || !_canPlay || !_hasLease) {
+      throw StateError('Picker media is no longer visible.');
+    }
+    final path = await ZenoraMediaDownloadScheduler.instance.scheduleStickerDownload(
+      cacheKey: _protectedCacheKey,
+      shouldStart: () =>
+          mounted && generation == _generation && _canPlay && _hasLease,
+      download: () => ZenoraMediaTransferManager.instance.download(
+        url: protectedUrl,
+        fileName: widget.fileName,
+        cacheKey: _protectedCacheKey,
+      ),
+    );
+    if (path == null || !await File(path).exists()) {
+      throw StateError('Protected GIF download did not complete.');
+    }
+    return path;
+  }
+
+  Future<void> _ensurePoster({String? sourceOverride}) async {
     if (_posterFile != null && await _posterFile!.exists()) return;
-    final source = _source;
+    if (_hasProtectedDownloadUrl &&
+        sourceOverride == null &&
+        !((widget.filePath ?? '').trim().isNotEmpty &&
+            File(widget.filePath!.trim()).existsSync())) {
+      return;
+    }
+    final source = sourceOverride ?? _source;
     if (source.isEmpty) return;
     try {
       final file = await _posterCacheFile();
@@ -253,13 +309,23 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
 
       final source = _source;
       if (source.isEmpty) throw const FormatException('Empty media source');
+      final playbackSource = await _resolvePlaybackSource(source, generation);
+      if (!mounted || generation != _generation || !_canPlay || !_hasLease) {
+        return;
+      }
+      if (playbackSource != source || File(playbackSource).existsSync()) {
+        unawaited(_ensurePoster(sourceOverride: playbackSource));
+      }
 
       if (Platform.isAndroid) {
         next = Player();
         _player = next;
         next.mute = true;
         next.loop = -1;
-        next.media = source;
+        final fvpSource = File(playbackSource).existsSync()
+            ? Uri.file(playbackSource).toString()
+            : playbackSource;
+        next.media = fvpSource;
 
         final result = await next
             .prepare()
@@ -310,7 +376,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
         }
         unawaited(_savePoster(next, target.width, target.height));
       } else {
-        await _startFallbackPlayer(source, generation);
+        await _startFallbackPlayer(playbackSource, generation);
       }
     } catch (error) {
       debugPrint('Zenora picker video preview failed: $error');
@@ -585,6 +651,10 @@ class ZenoraPickerImagePreview extends StatefulWidget {
     required this.url,
     required this.cacheKey,
     this.filePath,
+    this.previewUrl,
+    this.downloadUrl,
+    this.fileName = '',
+    this.uploadId = 0,
     this.isActive = true,
     this.isAnimated = false,
     this.maxPixelDimension = 224,
@@ -595,6 +665,10 @@ class ZenoraPickerImagePreview extends StatefulWidget {
   final String url;
   final String cacheKey;
   final String? filePath;
+  final String? previewUrl;
+  final String? downloadUrl;
+  final String fileName;
+  final int uploadId;
   final bool isActive;
   final bool isAnimated;
   final int maxPixelDimension;
@@ -610,10 +684,65 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
   bool _visible = false;
   bool _hasLease = false;
   bool _requesting = false;
+  bool _resolvingFile = false;
+  String? _resolvedPath;
+  int _fileGeneration = 0;
   late final Key _visibilityKey = UniqueKey();
 
   ZenoraAnimatedMediaPlaybackManager get _manager =>
       ZenoraAnimatedMediaPlaybackManager.instance;
+
+  bool get _hasProtectedDownloadUrl {
+    final value = (widget.downloadUrl ?? '').trim();
+    final uri = Uri.tryParse(value);
+    return uri != null && uri.path.endsWith('/api/media_download.php');
+  }
+
+  String get _protectedCacheKey =>
+      widget.uploadId > 0 ? 'gif-' + widget.uploadId.toString() : widget.cacheKey;
+
+  Future<void> _resolveProtectedFile() async {
+    if (!_hasProtectedDownloadUrl || _resolvingFile) return;
+    final current = _resolvedPath ?? widget.filePath;
+    if (current != null && current.trim().isNotEmpty &&
+        await File(current.trim()).exists()) {
+      _resolvedPath = current.trim();
+      return;
+    }
+    _resolvingFile = true;
+    final generation = ++_fileGeneration;
+    try {
+      final protectedUrl = widget.downloadUrl!.trim();
+      final cached = await ZenoraApiClient.instance.cachedProtectedMediaPath(
+        url: protectedUrl,
+        cacheKey: _protectedCacheKey,
+        fileName: widget.fileName,
+      );
+      String? path = cached;
+      if (path == null || !await File(path).exists()) {
+        path = await ZenoraMediaDownloadScheduler.instance.scheduleStickerDownload(
+          cacheKey: _protectedCacheKey,
+          shouldStart: () =>
+              mounted && generation == _fileGeneration && widget.isActive &&
+              _visible && _hasLease,
+          download: () => ZenoraMediaTransferManager.instance.download(
+            url: protectedUrl,
+            fileName: widget.fileName,
+            cacheKey: _protectedCacheKey,
+          ),
+        );
+      }
+      if (generation == _fileGeneration &&
+          path != null && await File(path).exists()) {
+        _resolvedPath = path;
+        if (mounted) setState(() {});
+      }
+    } catch (error) {
+      debugPrint('Zenora picker protected image restore failed: $error');
+    } finally {
+      if (generation == _fileGeneration) _resolvingFile = false;
+    }
+  }
 
   void _syncAnimation() {
     if (!widget.isAnimated || !widget.isActive || !_visible) {
@@ -644,6 +773,7 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
         return;
       }
       setState(() => _hasLease = granted);
+      if (granted) unawaited(_resolveProtectedFile());
     }));
   }
 
@@ -652,7 +782,7 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
 
   Widget _buildImage() {
     if (!widget.isActive) {
-      final local = (widget.filePath ?? '').trim();
+      final local = (_resolvedPath ?? widget.filePath ?? '').trim();
       if (local.isNotEmpty && File(local).existsSync()) {
         return Image.file(
           File(local),
@@ -666,7 +796,7 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
       return _placeholder();
     }
     final target = widget.maxPixelDimension.clamp(64, 1024).toInt();
-    final local = (widget.filePath ?? '').trim();
+    final local = (_resolvedPath ?? widget.filePath ?? '').trim();
     if (local.isNotEmpty && File(local).existsSync()) {
       return Image.file(
         File(local),
@@ -675,18 +805,36 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
         cacheHeight: target,
         filterQuality: FilterQuality.low,
         gaplessPlayback: true,
-        errorBuilder: (_, __, ___) => widget.placeholder ?? const SizedBox.shrink(),
+        errorBuilder: (_, __, ___) => _placeholder(),
+      );
+    }
+    final protected = _hasProtectedDownloadUrl;
+    final preview = (widget.previewUrl ?? '').trim();
+    if (protected) {
+      if (preview.isEmpty || preview == widget.url) return _placeholder();
+      return TickerMode(
+        enabled: false,
+        child: Image.network(
+          preview,
+          fit: widget.fit,
+          cacheWidth: target,
+          cacheHeight: target,
+          filterQuality: FilterQuality.low,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => _placeholder(),
+        ),
       );
     }
     final url = widget.url.trim();
-    if (url.isEmpty) return widget.placeholder ?? const SizedBox.shrink();
+    if (url.isEmpty) return _placeholder();
     return Image.network(
       url,
       fit: widget.fit,
       cacheWidth: target,
+      cacheHeight: target,
       filterQuality: FilterQuality.low,
       gaplessPlayback: true,
-      errorBuilder: (_, __, ___) => widget.placeholder ?? const SizedBox.shrink(),
+      errorBuilder: (_, __, ___) => _placeholder(),
     );
   }
 
@@ -711,11 +859,23 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
   @override
   void didUpdateWidget(covariant ZenoraPickerImagePreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.isActive != widget.isActive ||
-        oldWidget.isAnimated != widget.isAnimated ||
-        oldWidget.url != widget.url ||
-        oldWidget.filePath != widget.filePath) {
+    final sourceChanged = oldWidget.url != widget.url ||
+        oldWidget.filePath != widget.filePath ||
+        oldWidget.downloadUrl != widget.downloadUrl ||
+        oldWidget.previewUrl != widget.previewUrl ||
+        oldWidget.fileName != widget.fileName ||
+        oldWidget.uploadId != widget.uploadId;
+    if (sourceChanged) {
+      _fileGeneration++;
+      _resolvedPath = null;
+      _resolvingFile = false;
+    }
+    if (sourceChanged || oldWidget.isActive != widget.isActive ||
+        oldWidget.isAnimated != widget.isAnimated) {
       _syncAnimation();
+      if (_hasLease && widget.isActive && _visible) {
+        unawaited(_resolveProtectedFile());
+      }
     }
   }
 

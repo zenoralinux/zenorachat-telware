@@ -1168,6 +1168,9 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
     required bool isSaved,
   }) {
     final key = _busyKey(gif);
+    final mediaCacheKey = gif.uploadId > 0
+        ? 'gif-' + gif.uploadId.toString()
+        : 'gif-' + gif.tenorId;
     final busy = _busyItems.contains(key);
     final ratio = _aspectRatio(gif);
     final preview = gif.previewUrl.isNotEmpty ? gif.previewUrl : gif.url;
@@ -1190,7 +1193,10 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
                         url: gif.url,
                         filePath: gif.filePath,
                         previewUrl: preview != gif.url ? preview : null,
-                        cacheKey: key,
+                        downloadUrl: gif.downloadUrl,
+                        fileName: gif.name,
+                        uploadId: gif.uploadId,
+                        cacheKey: mediaCacheKey,
                         isActive: widget.isActive,
                         fit: BoxFit.cover,
                         maxTexturePixels: 256,
@@ -1202,7 +1208,11 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
                     : ZenoraPickerImagePreview(
                         url: gif.url,
                         filePath: gif.filePath,
-                        cacheKey: key,
+                        previewUrl: preview != gif.url ? preview : null,
+                        downloadUrl: gif.downloadUrl,
+                        fileName: gif.name,
+                        uploadId: gif.uploadId,
+                        cacheKey: mediaCacheKey,
                         isActive: widget.isActive,
                         isAnimated: true,
                         maxPixelDimension: 256,
