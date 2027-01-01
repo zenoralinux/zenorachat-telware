@@ -165,18 +165,24 @@ class MediaPreviewCache {
 
   Future<File?> _downloadSource(String url, File destination) async {
     final uri = Uri.tryParse(url);
-    if (uri == null || !uri.hasScheme ||
-        (uri.scheme != 'https' && uri.scheme != 'http')) {
+    if (uri == null || !uri.hasScheme || uri.scheme != 'https') {
       return null;
     }
 
     final temporary = File('${destination.path}.part');
+    final cancelToken = CancelToken();
     try {
       if (await temporary.exists()) await temporary.delete();
       await ZenoraApiClient.instance.dio.download(
         uri.toString(),
         temporary.path,
+        cancelToken: cancelToken,
         deleteOnError: true,
+        onReceiveProgress: (received, total) {
+          if (received > _maxSourceBytes || total > _maxSourceBytes) {
+            cancelToken.cancel('PICKER_SOURCE_TOO_LARGE');
+          }
+        },
         options: Options(
           receiveTimeout: const Duration(seconds: 60),
           followRedirects: true,

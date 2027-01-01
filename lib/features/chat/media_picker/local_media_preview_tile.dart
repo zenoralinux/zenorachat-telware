@@ -13,11 +13,27 @@ class MediaAnimationCoordinator {
   MediaAnimationCoordinator._();
 
   static const int maxActiveAnimations = 2;
+  static bool _appActive = true;
+
+  static bool get appActive => _appActive;
+
+  static void setAppActive(bool active) {
+    if (_appActive == active) return;
+    _appActive = active;
+    if (!active) {
+      final pending = _waiting.values.toList(growable: false);
+      _waiting.clear();
+      for (final completer in pending) {
+        if (!completer.isCompleted) completer.complete(false);
+      }
+    }
+  }
   static final Set<Object> _active = <Object>{};
   static final Map<Object, Completer<bool>> _waiting =
       <Object, Completer<bool>>{};
 
   static Future<bool> acquire(Object owner) {
+    if (!_appActive) return Future<bool>.value(false);
     if (_active.contains(owner)) return Future<bool>.value(true);
     final existing = _waiting[owner];
     if (existing != null) return existing.future;
@@ -39,7 +55,9 @@ class MediaAnimationCoordinator {
 
   static void release(Object owner) {
     if (!_active.remove(owner)) return;
-    while (_active.length < maxActiveAnimations && _waiting.isNotEmpty) {
+    while (_appActive &&
+        _active.length < maxActiveAnimations &&
+        _waiting.isNotEmpty) {
       final entry = _waiting.entries.first;
       _waiting.remove(entry.key);
       if (entry.value.isCompleted) continue;
@@ -100,11 +118,13 @@ class _LocalMediaPreviewTileState extends State<LocalMediaPreviewTile>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      MediaAnimationCoordinator.setAppActive(true);
       if (_visible) {
         unawaited(_prepare());
         unawaited(_activateAnimation());
       }
     } else {
+      MediaAnimationCoordinator.setAppActive(false);
       _deactivate();
     }
   }
@@ -158,6 +178,7 @@ class _LocalMediaPreviewTileState extends State<LocalMediaPreviewTile>
   Future<void> _activateAnimation() async {
     final asset = _asset;
     if (!widget.animate ||
+        !MediaAnimationCoordinator.appActive ||
         !_visible ||
         asset == null ||
         (!asset.isVideo && !asset.isAnimatedImage) ||
@@ -169,7 +190,10 @@ class _LocalMediaPreviewTileState extends State<LocalMediaPreviewTile>
     _animationRequestPending = true;
     final granted = await MediaAnimationCoordinator.acquire(this);
     _animationRequestPending = false;
-    if (!mounted || !_visible || !granted) {
+    if (!mounted ||
+        !_visible ||
+        !MediaAnimationCoordinator.appActive ||
+        !granted) {
       if (granted) MediaAnimationCoordinator.release(this);
       return;
     }

@@ -43,4 +43,18 @@ void main() {
       expect(MediaAnimationCoordinator.activeCount, 0);
     });
   });
+
+  test('does not grant decoder slots while the app is inactive', () async {
+    final owner = Object();
+
+    MediaAnimationCoordinator.setAppActive(false);
+    expect(MediaAnimationCoordinator.appActive, isFalse);
+    expect(await MediaAnimationCoordinator.acquire(owner), isFalse);
+    expect(MediaAnimationCoordinator.activeCount, 0);
+
+    MediaAnimationCoordinator.setAppActive(true);
+    expect(await MediaAnimationCoordinator.acquire(owner), isTrue);
+    MediaAnimationCoordinator.release(owner);
+    expect(MediaAnimationCoordinator.activeCount, 0);
+  });
 }
