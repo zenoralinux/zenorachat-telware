@@ -19,7 +19,13 @@ class StickerRepository {
         name: sticker.name,
         displayName: sticker.displayName,
         url: _client.resolvePublicUrl(sticker.url),
+        previewUrl: sticker.previewUrl.isEmpty
+            ? ''
+            : _client.resolvePublicUrl(sticker.previewUrl),
         packSlug: sticker.packSlug,
+        mime: sticker.mime,
+        width: sticker.width,
+        height: sticker.height,
         packTitle: sticker.packTitle,
       );
     }
