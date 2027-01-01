@@ -18,6 +18,7 @@ on:
       - fix/zenora-reaction-pill-anchor-user-profile-20261231
       - fix/zenora-telegram-reaction-preview-directional-release-signing-20261231
       - feat/zenora-media-picker-rebuild-local-previews-20270101
+      - fix/zenora-picker-saved-offline-cache-20270102
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223
