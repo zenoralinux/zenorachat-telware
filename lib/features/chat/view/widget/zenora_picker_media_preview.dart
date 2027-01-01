@@ -688,12 +688,9 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
     final fallback = _fallbackController;
     Widget media;
     if (!widget.playbackEnabled || !widget.isActive) {
-      final poster = _posterFile;
-      media = widget.showPreviewWhileLoading &&
-              poster != null &&
-              poster.existsSync()
-          ? Image.file(poster, fit: widget.fit, filterQuality: FilterQuality.low)
-          : _buildPlaceholder();
+      // Poster-only pack navigation icons may still show their static preview;
+      // regular sticker tiles use showPreviewWhileLoading=false and stay blank.
+      media = _buildPoster();
     } else if (_ready && player != null &&
         player.textureId.value != null && _sourceSize != null) {
       final size = _sourceSize!;
