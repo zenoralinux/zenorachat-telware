@@ -523,6 +523,7 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
       width: double.infinity,
       height: double.infinity,
       fit: widget.forceSquare ? BoxFit.cover : BoxFit.contain,
+      cacheWidth: 640,
       errorPlaceholder: const ColoredBox(
         color: Color(0xFF24262C),
         child: Center(child: Icon(Icons.broken_image_outlined, color: Colors.white38, size: 34)),
@@ -552,15 +553,26 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
   }
 
   Widget _photo() {
-    // A downloaded video is not a still image; keep its poster in the bubble.
-    if (_isVideo) return _thumbnailFallback();
+    // Keep chat bubbles on the small server derivative even after the original
+    // file has been downloaded. The full-resolution source belongs in the viewer.
+    if (_isVideo || _thumbnailUrl.isNotEmpty) return _thumbnailFallback();
+
+    // Legacy uploads without a derivative still render locally, but decode to
+    // the maximum bubble width instead of retaining full camera resolution.
     final path = _localPath;
-    if (path != null && File(path).existsSync()) {
+    if (path != null) {
+      final targetDecodeWidth = (MediaQuery.sizeOf(context).width *
+              MediaQuery.devicePixelRatioOf(context))
+          .round()
+          .clamp(320, 1600)
+          .toInt();
       return Image.file(
         File(path),
         width: double.infinity,
         height: double.infinity,
         fit: widget.forceSquare ? BoxFit.cover : BoxFit.contain,
+        cacheWidth: targetDecodeWidth,
+        gaplessPlayback: true,
         errorBuilder: (_, __, ___) => _thumbnailFallback(),
       );
     }
@@ -576,7 +588,7 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
   @override
   Widget build(BuildContext context) {
     final fileSize = int.tryParse((widget.item['sizeBytes'] ?? widget.item['size_bytes'] ?? 0).toString()) ?? 0;
-    final downloaded = _localPath != null && File(_localPath!).existsSync();
+    final downloaded = _localPath != null;
     return Material(
       color: const Color(0xFF202127),
       child: InkWell(
