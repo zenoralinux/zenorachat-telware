@@ -68,7 +68,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
   void _onVisibilityChanged(VisibilityInfo info) {
     final nextVisible = info.visibleFraction >= 0.45;
     if (nextVisible == _visible) return;
-    _visible = nextVisible;
+    setState(() => _visible = nextVisible);
     if (nextVisible) {
       if (_filePath == null && widget.url?.trim().isNotEmpty == true) {
         _scheduleAutomaticDownload();
@@ -108,6 +108,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath || oldWidget.url != widget.url) {
       _filePath = _existingPath(widget.filePath);
+      _deactivateLottieAnimation();
       _stickerCompositionReady = false;
       if (_filePath == null && widget.url?.isNotEmpty == true) {
         _scheduleAutomaticDownload();
@@ -143,6 +144,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
           _isDownloading = false;
         });
         widget.onDownloadTap(path);
+        unawaited(_activateLottieAnimation());
       } else {
         setState(() {
           _isDownloading = false;
@@ -176,6 +178,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
                     setState(() {
                       _filePath = path;
                     });
+                    unawaited(_activateLottieAnimation());
                   }
                   widget.onDownloadTap(path);
                 },
@@ -192,6 +195,9 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
 
   Widget _buildSticker(String path) {
     final extension = stickerExtensionFromPath(path);
+    // Cached ListView children keep their layout footprint but do not decode
+    // sticker payloads until the tile is actually visible.
+    if (!_visible) return const SizedBox(width: 200, height: 200);
 
     if (extension == 'webm') {
       return _StickerWebmPlayer(
