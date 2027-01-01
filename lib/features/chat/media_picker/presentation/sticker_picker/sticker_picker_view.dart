@@ -122,13 +122,6 @@ class _StickerPickerViewState extends State<StickerPickerView> {
     return result;
   }
 
-  _StickerCollection? get _active {
-    for (final item in _collections()) {
-      if (item.id == _activeCollection) return item;
-    }
-    return null;
-  }
-
   void _selectCollection(String id) {
     if (_activeCollection == id) return;
     setState(() => _activeCollection = id);
@@ -360,7 +353,9 @@ class _StickerPickerViewState extends State<StickerPickerView> {
                             url: sticker.url,
                             mime: sticker.mime,
                             fileName: sticker.name,
-                            animate: sticker.isAnimatedVideo,
+                            animate: sticker.isAnimatedVideo ||
+                                sticker.mime.toLowerCase() == 'image/gif' ||
+                                sticker.mime.toLowerCase() == 'image/webp',
                           ),
                         ),
                       ),
