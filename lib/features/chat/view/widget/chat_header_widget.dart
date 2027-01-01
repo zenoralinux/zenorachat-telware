@@ -8,6 +8,8 @@ import 'package:telware_cross_platform/core/theme/zenora_avatar_accent.dart';
 import 'package:telware_cross_platform/core/utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_list_typing_indicator.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/saved_messages_avatar.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_glass_surface.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_visual_tokens.dart';
 
 class ChatHeaderWidget extends ConsumerWidget {
   final String title;
@@ -42,77 +44,98 @@ class ChatHeaderWidget extends ConsumerWidget {
         ? getRandomColor(title)
         : ZenoraAvatarAccent.forIdentityKey(identityKey);
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      mainAxisAlignment: MainAxisAlignment.start,
-      children: [
-        if (isSavedMessages)
-          const SavedMessagesAvatar(size: 40)
-        else
-          CircleAvatar(
-            radius: 20,
-            backgroundImage:
-                imageBytes != null ? MemoryImage(imageBytes!) : null,
-            backgroundColor: imageBytes == null ? avatarColor : null,
-            child: imageBytes == null
-                ? Text(
-                    getInitials(title),
-                    style: TextStyle(
-                      fontWeight: FontWeight.w500,
-                      color: themeColors.drawerText,
-                    ),
-                  )
-                : null,
-          ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: themeColors.drawerText,
-                ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 124, maxWidth: 280),
+      child: ZenoraChatGlassSurface(
+        radius: ZenoraChatGlassTokens.headerRadius,
+        blurSigma: 18,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        fillColor: themeColors.composerSurface.withOpacity(.78),
+        strokeColor: themeColors.composerSecondaryText.withOpacity(.16),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (isSavedMessages)
+              const SavedMessagesAvatar(size: 40)
+            else
+              CircleAvatar(
+                radius: 20,
+                backgroundImage:
+                    imageBytes != null ? MemoryImage(imageBytes!) : null,
+                backgroundColor: imageBytes == null ? avatarColor : null,
+                child: imageBytes == null
+                    ? Text(
+                        getInitials(title),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: themeColors.drawerText,
+                        ),
+                      )
+                    : null,
               ),
-              if (isTyping)
-                Row(
+            const SizedBox(width: ZenoraChatSpacing.compact),
+            Flexible(
+              fit: FlexFit.loose,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 196),
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(
-                      child: Text(
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: ZenoraChatTypeScale.body,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
+                        color: themeColors.drawerText,
+                      ),
+                    ),
+                    if (isTyping)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              subtitle,
+                              style: TextStyle(
+                                fontSize: ZenoraChatTypeScale.caption,
+                                height: 1.1,
+                                color: typingColor,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: ZenoraChatSpacing.micro),
+                          ChatListTypingIndicator(color: typingColor),
+                        ],
+                      )
+                    else
+                      Text(
                         subtitle,
                         style: TextStyle(
-                          fontSize: 10,
-                          color: typingColor,
-                          fontWeight: FontWeight.w500,
+                          fontSize: ZenoraChatTypeScale.caption,
+                          height: 1.1,
+                          color: subtitleColor ??
+                              (isOnline
+                                  ? Palette.active
+                                  : themeColors.drawerSecondaryText),
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    const SizedBox(width: 5),
-                    ChatListTypingIndicator(color: typingColor),
                   ],
-                )
-              else
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: subtitleColor ??
-                        (isOnline ? Palette.active : themeColors.drawerSecondaryText),
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-            ],
-          ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
