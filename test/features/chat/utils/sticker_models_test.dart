@@ -19,6 +19,71 @@ void main() {
   });
 
   group('StickerCatalog', () {
+    test('installed packs exclude packs that the account has not added', () {
+      final catalog = StickerCatalog.fromMap({
+        'packs': [
+          {
+            'slug': 'animals',
+            'title': 'Animals',
+            'stickers': [
+              {
+                'name': 'animals/cat.webp',
+                'display_name': 'Cat',
+                'url': 'https://example.test/animals/cat.webp',
+                'pack_slug': 'animals',
+                'pack_title': 'Animals',
+              },
+            ],
+          },
+          {
+            'slug': 'birds',
+            'title': 'Birds',
+            'stickers': [
+              {
+                'name': 'birds/owl.webp',
+                'display_name': 'Owl',
+                'url': 'https://example.test/birds/owl.webp',
+                'pack_slug': 'birds',
+                'pack_title': 'Birds',
+              },
+            ],
+          },
+        ],
+        'preferences': {'enabled_packs': ['animals']},
+      });
+
+      expect(
+        catalog.installedPacks.map((pack) => pack.slug).toList(),
+        ['animals'],
+      );
+      expect(catalog.installedPacks.single.previewSticker?.name,
+          'animals/cat.webp');
+    });
+
+    test('preview sticker prefers a sendable sticker in the pack', () {
+      final pack = StickerPack.fromMap({
+        'slug': 'animals',
+        'title': 'Animals',
+        'stickers': [
+          {
+            'name': 'animals/unsupported.tgs',
+            'display_name': 'Unsupported',
+            'url': 'https://example.test/animals/unsupported.tgs',
+            'pack_slug': 'animals',
+            'pack_title': 'Animals',
+          },
+          {
+            'name': 'animals/cat.webp',
+            'display_name': 'Cat',
+            'url': 'https://example.test/animals/cat.webp',
+            'pack_slug': 'animals',
+            'pack_title': 'Animals',
+          },
+        ],
+      });
+
+      expect(pack.previewSticker?.name, 'animals/cat.webp');
+    });
     test('parses packs and account preferences returned by Zenora Web', () {
       final catalog = StickerCatalog.fromMap({
         'packs': [

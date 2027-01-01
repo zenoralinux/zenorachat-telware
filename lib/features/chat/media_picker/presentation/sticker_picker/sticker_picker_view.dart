@@ -79,10 +79,12 @@ class _StickerPickerViewState extends State<StickerPickerView> {
     final byName = <String, StickerItem>{
       for (final sticker in catalog.stickers) sticker.name: sticker,
     };
+    final installedPacks = _preferences.enabledPacks.toSet();
     return tokens
         .map((token) => byName[token])
         .whereType<StickerItem>()
-        .where((sticker) => sticker.isSendable)
+        .where((sticker) =>
+            sticker.isSendable && installedPacks.contains(sticker.packSlug))
         .toList(growable: false);
   }
 
@@ -105,17 +107,16 @@ class _StickerPickerViewState extends State<StickerPickerView> {
     ];
     final enabledPacks = _preferences.enabledPacks.toSet();
     for (final pack in catalog.packs) {
-      if (pack.sendableStickers.isEmpty) continue;
-      final installed = enabledPacks.contains(pack.slug);
+      if (!enabledPacks.contains(pack.slug) || pack.sendableStickers.isEmpty) {
+        continue;
+      }
       result.add(_StickerCollection(
         id: 'pack:${pack.slug}',
         title: pack.title,
-        icon: installed
-            ? Icons.sticky_note_2_outlined
-            : Icons.add_circle_outline_rounded,
-        stickers: installed ? pack.sendableStickers : const <StickerItem>[],
+        icon: Icons.sticky_note_2_outlined,
+        stickers: pack.sendableStickers,
         pack: pack,
-        installed: installed,
+        preview: pack.previewSticker,
       ));
     }
     return result;
@@ -378,62 +379,228 @@ class _StickerPickerViewState extends State<StickerPickerView> {
     final colors = ZenoraThemeColors.of(context);
     return SizedBox(
       height: 54,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        scrollDirection: Axis.horizontal,
-        itemCount: collections.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 5),
-        itemBuilder: (context, index) {
-          final item = collections[index];
-          final selected = item.id == _activeCollection;
-          return Material(
-            color: selected
-                ? Theme.of(context).colorScheme.primary.withOpacity(.13)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () {
-                if (item.pack != null && !item.installed) {
-                  _showPackDetails(item.pack!);
-                } else {
-                  _selectCollection(item.id);
-                }
-              },
-              onLongPress: item.pack == null
-                  ? null
-                  : () => _showPackDetails(item.pack!),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 11),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      item.icon,
-                      size: 19,
-                      color: selected
-                          ? Theme.of(context).colorScheme.primary
-                          : colors.composerSecondaryText,
-                    ),
-                    const SizedBox(width: 7),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 110),
-                      child: Text(
-                        item.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
-                          color: selected
-                              ? Theme.of(context).colorScheme.primary
-                              : colors.composerSecondaryText,
-                        ),
+      child: Row(
+        children: [
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 6, 5),
+              scrollDirection: Axis.horizontal,
+              itemCount: collections.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 5),
+              itemBuilder: (context, index) {
+                final item = collections[index];
+                final selected = item.id == _activeCollection;
+                return Tooltip(
+                  message: item.title,
+                  waitDuration: const Duration(milliseconds: 450),
+                  child: Material(
+                    color: selected
+                        ? Theme.of(context).colorScheme.primary.withOpacity(.16)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(13),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(13),
+                      onTap: () => _selectCollection(item.id),
+                      onLongPress: item.pack == null
+                          ? null
+                          : () => _showPackDetails(item.pack!),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: item.preview != null
+                            ? Padding(
+                                padding: const EdgeInsets.all(5),
+                                child: LocalMediaPreviewTile(
+                                  url: item.preview!.url,
+                                  mime: item.preview!.mime,
+                                  fileName: item.preview!.name,
+                                  animate: false,
+                                  borderRadius: 8,
+                                ),
+                              )
+                            : Icon(
+                                item.icon,
+                                size: 21,
+                                color: selected
+                                    ? Theme.of(context).colorScheme.primary
+                                    : colors.composerSecondaryText,
+                              ),
                       ),
                     ),
-                  ],
+                  ),
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 7),
+            child: Tooltip(
+              message: 'Manage Sticker Packs',
+              child: Material(
+                color: Theme.of(context).colorScheme.primary.withOpacity(.10),
+                borderRadius: BorderRadius.circular(13),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(13),
+                  onTap: _catalog == null ? null : _showPackManager,
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: 23,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
                 ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showPackManager() async {
+    final catalog = _catalog;
+    if (catalog == null) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: ZenoraThemeColors.of(context).composerSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final enabled = _preferences.enabledPacks.toSet();
+          final availablePacks = catalog.packs
+              .where((pack) => pack.sendableStickers.isNotEmpty)
+              .toList(growable: false);
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(sheetContext).size.height * .72,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 8, 12, 12),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Manage Sticker Packs',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${enabled.length} added',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: ZenoraThemeColors.of(sheetContext)
+                                .composerSecondaryText,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.separated(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      itemCount: availablePacks.length,
+                      separatorBuilder: (_, __) => Divider(
+                        height: 1,
+                        color: ZenoraThemeColors.of(sheetContext)
+                            .composerSecondaryText
+                            .withOpacity(.10),
+                      ),
+                      itemBuilder: (context, index) {
+                        final pack = availablePacks[index];
+                        final isAdded = enabled.contains(pack.slug);
+                        final preview = pack.previewSticker;
+                        final saving = _saving;
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 3,
+                          ),
+                          leading: SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: preview == null
+                                ? Icon(
+                                    Icons.sticky_note_2_outlined,
+                                    color: ZenoraThemeColors.of(context)
+                                        .composerSecondaryText,
+                                  )
+                                : LocalMediaPreviewTile(
+                                    url: preview.url,
+                                    mime: preview.mime,
+                                    fileName: preview.name,
+                                    animate: false,
+                                    borderRadius: 8,
+                                  ),
+                          ),
+                          title: Text(
+                            pack.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            '${pack.sendableStickers.length} stickers',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: ZenoraThemeColors.of(context)
+                                  .composerSecondaryText,
+                            ),
+                          ),
+                          trailing: saving
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : IconButton(
+                                  tooltip: isAdded ? 'Remove Pack' : 'Add Pack',
+                                  onPressed: () async {
+                                    final pending = _togglePack(pack);
+                                    if (sheetContext.mounted) {
+                                      setSheetState(() {});
+                                    }
+                                    await pending;
+                                    if (sheetContext.mounted) {
+                                      setSheetState(() {});
+                                    }
+                                  },
+                                  icon: Icon(
+                                    isAdded
+                                        ? Icons.check_circle_rounded
+                                        : Icons.add_circle_outline_rounded,
+                                    color: isAdded
+                                        ? Theme.of(context).colorScheme.primary
+                                        : ZenoraThemeColors.of(context)
+                                            .composerSecondaryText,
+                                  ),
+                                ),
+                        );
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: TextButton(
+                        onPressed: () => Navigator.of(sheetContext).pop(),
+                        child: const Text('Done'),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           );
@@ -441,7 +608,6 @@ class _StickerPickerViewState extends State<StickerPickerView> {
       ),
     );
   }
-
   Widget _buildGrid(List<StickerItem> stickers) {
     if (stickers.isEmpty) {
       return Center(
@@ -577,7 +743,7 @@ class _StickerCollection {
     required this.icon,
     required this.stickers,
     this.pack,
-    this.installed = true,
+    this.preview,
   });
 
   final String id;
@@ -585,5 +751,5 @@ class _StickerCollection {
   final IconData icon;
   final List<StickerItem> stickers;
   final StickerPack? pack;
-  final bool installed;
+  final StickerItem? preview;
 }
