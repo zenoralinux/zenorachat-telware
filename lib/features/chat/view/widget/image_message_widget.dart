@@ -43,6 +43,12 @@ class ImageMessageWidget extends StatelessWidget {
                 )
               : Image.file(
                   File(filePath!),
+                  cacheWidth: (MediaQuery.sizeOf(context).width *
+                          0.75 *
+                          MediaQuery.devicePixelRatioOf(context))
+                      .round()
+                      .clamp(1, 3072)
+                      .toInt(),
                   fit: BoxFit.cover,
                 ),
         ),
