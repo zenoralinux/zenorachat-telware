@@ -60,7 +60,22 @@ class _RenderZenoraMessageBubbleSurface extends RenderProxyBox {
   Gradient? _gradient;
   Listenable? _repaint;
 
-  void _handleRepaint() => markNeedsPaint();
+  void _handleRepaint() {
+    if (!attached || !hasSize) return;
+    final viewport = _findViewport();
+    if (viewport is! RenderBox || !viewport.attached || !viewport.hasSize) {
+      return;
+    }
+    try {
+      final transform = getTransformTo(viewport);
+      final rect = MatrixUtils.transformRect(transform, Offset.zero & size);
+      if (rect.overlaps(Offset.zero & viewport.size)) {
+        markNeedsPaint();
+      }
+    } catch (_) {
+      // The row may be detaching while the scroll position notifies listeners.
+    }
+  }
 
   set repaint(Listenable? value) {
     if (identical(_repaint, value)) return;
