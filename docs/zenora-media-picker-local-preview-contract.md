@@ -22,6 +22,7 @@ application-support cache, and creates a small poster locally:
 - The API contract remains limited to the catalog, saved GIF list, Tenor search
   results and original media. No preview/poster endpoint or server derivative
   is introduced.
+- The first GIF tab uses the API's default Tenor featured feed with cursor pagination; it adds no search field, Trending section, or categories.
 
 ## Resource policy
 
