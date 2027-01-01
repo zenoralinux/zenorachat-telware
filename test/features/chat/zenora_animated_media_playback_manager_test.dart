@@ -3,92 +3,69 @@ import 'package:telware_cross_platform/core/services/zenora_animated_media_playb
 
 void main() {
   group('ZenoraAnimatedMediaPlaybackManager', () {
-    test('bounds active video decoders and grants the next waiter', () async {
-      final manager = ZenoraAnimatedMediaPlaybackManager(
-        maxVideoDecoders: 1,
-        maxImageAnimations: 1,
-      );
-      final first = Object();
-      final second = Object();
+    test('grants video leases to every visible renderer without a fixed cap',
+        () async {
+      final manager = ZenoraAnimatedMediaPlaybackManager();
+      final owners = List<Object>.generate(15, (_) => Object());
 
-      expect(await manager.acquireVideoDecoder(first, priority: 10), isTrue);
-      final secondLease = manager.acquireVideoDecoder(second, priority: 10);
-      expect(manager.activeVideoDecoderCount, 1);
-      expect(manager.waitingVideoDecoderCount, 1);
+      for (final owner in owners) {
+        expect(await manager.acquireVideoDecoder(owner, priority: 20), isTrue);
+      }
 
-      manager.releaseVideoDecoder(first);
-      expect(await secondLease, isTrue);
-      expect(manager.activeVideoDecoderCount, 1);
-      manager.releaseVideoDecoder(second);
+      expect(manager.activeVideoDecoderCount, 15);
+      expect(manager.waitingVideoDecoderCount, 0);
+      for (final owner in owners) {
+        expect(manager.ownsVideoDecoder(owner), isTrue);
+        manager.releaseVideoDecoder(owner);
+      }
       expect(manager.activeVideoDecoderCount, 0);
     });
 
-    test('higher priority requests preempt lower priority previews', () async {
-      final manager = ZenoraAnimatedMediaPlaybackManager(
-        maxVideoDecoders: 1,
-        maxImageAnimations: 1,
-      );
-      final picker = Object();
-      final chat = Object();
-      var preempted = false;
+    test('grants image animation leases to every visible sticker', () async {
+      final manager = ZenoraAnimatedMediaPlaybackManager();
+      final owners = List<Object>.generate(15, (_) => Object());
 
-      expect(
-        await manager.acquireVideoDecoder(
-          picker,
-          priority: 20,
-          onPreempt: () {
-            preempted = true;
-            manager.releaseVideoDecoder(picker);
-          },
-        ),
-        isTrue,
-      );
+      for (final owner in owners) {
+        expect(await manager.acquireImageAnimation(owner, priority: 100), isTrue);
+      }
 
-      final chatLease = manager.acquireVideoDecoder(chat, priority: 100);
-      await Future<void>.delayed(Duration.zero);
-      expect(preempted, isTrue);
-      expect(await chatLease, isTrue);
-      expect(manager.ownsVideoDecoder(chat), isTrue);
-      manager.releaseVideoDecoder(chat);
+      expect(manager.activeImageAnimationCount, 15);
+      expect(manager.waitingImageAnimationCount, 0);
+      for (final owner in owners) {
+        manager.releaseImageAnimation(owner);
+      }
+      expect(manager.activeImageAnimationCount, 0);
     });
 
-    test('cancelling a queued request does not consume a decoder', () async {
-      final manager = ZenoraAnimatedMediaPlaybackManager(
-        maxVideoDecoders: 1,
-        maxImageAnimations: 1,
-      );
-      final first = Object();
-      final cancelled = Object();
+    test('duplicate acquisitions stay idempotent for one renderer', () async {
+      final manager = ZenoraAnimatedMediaPlaybackManager();
+      final owner = Object();
 
-      await manager.acquireVideoDecoder(first, priority: 10);
-      final pending = manager.acquireVideoDecoder(cancelled, priority: 5);
-      manager.cancelVideoDecoder(cancelled);
+      expect(await manager.acquireImageAnimation(owner), isTrue);
+      expect(await manager.acquireImageAnimation(owner), isTrue);
+      expect(manager.activeImageAnimationCount, 1);
 
-      expect(await pending, isFalse);
-      expect(manager.activeVideoDecoderCount, 1);
-      expect(manager.waitingVideoDecoderCount, 0);
-      manager.releaseVideoDecoder(first);
+      manager.cancelImageAnimation(owner);
+      expect(manager.ownsImageAnimation(owner), isTrue);
+      manager.releaseImageAnimation(owner);
+      expect(manager.activeImageAnimationCount, 0);
     });
 
-    test('image animation capacity is independent from video capacity',
+    test('video and image renderer leases are tracked independently',
         () async {
-      final manager = ZenoraAnimatedMediaPlaybackManager(
-        maxVideoDecoders: 1,
-        maxImageAnimations: 2,
-      );
+      final manager = ZenoraAnimatedMediaPlaybackManager();
       final video = Object();
-      final imageOne = Object();
-      final imageTwo = Object();
+      final image = Object();
 
-      await manager.acquireVideoDecoder(video);
-      await manager.acquireImageAnimation(imageOne);
-      await manager.acquireImageAnimation(imageTwo);
-
+      expect(await manager.acquireVideoDecoder(video), isTrue);
+      expect(await manager.acquireImageAnimation(image), isTrue);
       expect(manager.activeVideoDecoderCount, 1);
-      expect(manager.activeImageAnimationCount, 2);
+      expect(manager.activeImageAnimationCount, 1);
+
       manager.releaseVideoDecoder(video);
-      manager.releaseImageAnimation(imageOne);
-      manager.releaseImageAnimation(imageTwo);
+      manager.releaseImageAnimation(image);
+      expect(manager.activeVideoDecoderCount, 0);
+      expect(manager.activeImageAnimationCount, 0);
     });
   });
 }

@@ -217,6 +217,7 @@ on:
       - fix/zenora-room-permissions-avatar-popup-menus-20261229
       - feat/zenora-unified-media-picker-performance-20270101
       - fix/zenora-gif-sticker-picker-crash-previews-20270101
+      - fix/zenora-visible-sticker-playback-blank-loading-optimized-20270101
     paths-ignore:
       - '.github/workflows/zenora-release-apk.yml'
   workflow_dispatch:
@@ -1060,6 +1061,19 @@ jobs:
           echo "Covered by the full Flutter CI suite: test/features/chat/widgets/channel_comments_and_bubble_layout_test.dart"
           echo "Native comments UI, authenticated avatars and short-bubble layout verified."
 
+      - name: Verify visible-only sticker playback and blank loading slots
+        shell: bash
+        run: |
+          set -euo pipefail
+          ! grep -Fq 'StickerAlphaSkeleton' lib/features/chat/view/widget/sticker_message_widget.dart
+          ! grep -Fq 'StickerAlphaSkeleton' lib/features/chat/view/widget/sticker_media_preview.dart
+          ! grep -Fq 'StickerAlphaSkeleton' lib/features/chat/view/widget/zenora_picker_media_preview.dart
+          grep -Fq 'showPreviewWhileLoading: false' lib/features/chat/view/widget/sticker_message_widget.dart
+          grep -Fq 'maxTexturePixels: 256' lib/features/chat/view/widget/sticker_message_widget.dart
+          grep -Fq 'cacheWidth: decodePixelDimension' lib/features/chat/view/widget/sticker_message_widget.dart
+          flutter test test/features/chat/zenora_animated_media_playback_manager_test.dart
+          echo "Visible-only playback leases, blank sticker slots and reduced decode sizes verified."
+
       - name: Verify Telegram-style GIF download lifecycle and picker
         shell: bash
         run: |
@@ -1760,7 +1774,9 @@ jobs:
 
           - GIF Picker retains the three-column Masonry layout and original media ratios, with locally reduced-resolution previews, bounded silent looping playback and no full-file downloads triggered merely by scrolling.
           - GIF and Sticker Picker use Android-local reduced-resolution rendering while preserving the existing tile sizes, aspect ratios and send payloads.
-          - Picker previews share bounded video-decoder and image-animation budgets with chat sticker/GIF playback; waiting items retain a static first-frame preview and resume when capacity is available.
+          - Sticker and GIF playback is visibility-driven: only in-viewport media owns playback leases, with no fixed global lease cap. Offscreen video renderers release their player/texture and resume when they re-enter view.
+          - Sticker chat and picker slots retain stable dimensions but render no shimmer, skeleton or poster while the original sticker is loading; GIF picker loading visuals remain unchanged.
+          - Sticker picker and chat use locally reduced-resolution image decoding and video textures without changing logical slot dimensions, aspect ratios, send payloads or original media files.
           - Sticker downloads start only after a visible dwell period and use a bounded, deduplicated local queue. Original media, chat playback and Media Viewer quality remain unchanged.
           - No Web/API endpoint, schema or media-processing contract was changed.
           - GIF bubbles retain the standard media-message styling and use centered download/cancel/retry controls with inline silent looping playback after download.

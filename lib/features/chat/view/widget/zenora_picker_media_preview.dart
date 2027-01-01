@@ -9,7 +9,6 @@ import 'package:telware_cross_platform/core/services/zenora_animated_media_playb
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_poster_scheduler.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/sticker_alpha_skeleton.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:visibility_detector/visibility_detector.dart';
@@ -33,6 +32,7 @@ class ZenoraPickerVideoPreview extends StatefulWidget {
     this.maxTexturePixels = 224,
     this.priority = 20,
     this.placeholder,
+    this.showPreviewWhileLoading = true,
   });
 
   final String url;
@@ -48,6 +48,7 @@ class ZenoraPickerVideoPreview extends StatefulWidget {
   final int? maxTexturePixels;
   final int priority;
   final Widget? placeholder;
+  final bool showPreviewWhileLoading;
 
   @override
   State<ZenoraPickerVideoPreview> createState() =>
@@ -131,6 +132,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appActive = state == AppLifecycleState.resumed;
+    if (_appActive && _visible) _failed = false;
     _syncPlayback();
   }
 
@@ -157,6 +159,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
   }
 
   Future<void> _restorePoster() async {
+    if (!widget.showPreviewWhileLoading) return;
     try {
       final file = await _posterCacheFile();
       if (!mounted || !await file.exists() || await file.length() <= 0) {
@@ -224,6 +227,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
   }
 
   Future<void> _ensurePoster({String? sourceOverride}) async {
+    if (!widget.showPreviewWhileLoading) return;
     if (_posterFile != null && await _posterFile!.exists()) return;
     if ((widget.previewUrl ?? '').trim().isNotEmpty) return;
     if (_hasProtectedDownloadUrl &&
@@ -301,13 +305,6 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
         return;
       }
       _stopRequested = false;
-      if (_player == null &&
-          _fallbackController == null &&
-          _manager.activeVideoDecoderCount >= 1 &&
-          (widget.previewUrl ?? '').trim().isEmpty &&
-          !_hasProtectedDownloadUrl) {
-        unawaited(_ensurePoster());
-      }
       _startPlayback();
     } else {
       _generation++;
@@ -536,6 +533,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
   }
 
   Future<void> _savePoster(Player player, int width, int height) async {
+    if (!widget.showPreviewWhileLoading) return;
     try {
       if (player.textureId.value == null) return;
       final bytes = await player.snapshot(width: width, height: height);
@@ -648,13 +646,12 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
   }
 
   Widget _buildPlaceholder() =>
-      widget.placeholder ??
-      StickerAlphaSkeleton(
-        previewUrl: '',
-        animate: widget.isActive && _visible && _appActive,
-      );
+      widget.showPreviewWhileLoading
+          ? (widget.placeholder ?? const SizedBox.expand())
+          : const SizedBox.expand();
 
   Widget _buildPoster() {
+    if (!widget.showPreviewWhileLoading) return const SizedBox.expand();
     final poster = _posterFile;
     if (poster != null && poster.existsSync()) {
       return Image.file(
@@ -669,6 +666,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
   }
 
   Widget _buildExternalPreview() {
+    if (!widget.showPreviewWhileLoading) return const SizedBox.expand();
     final preview = (widget.previewUrl ?? '').trim();
     if (preview.isEmpty) return _buildPlaceholder();
     return TickerMode(
@@ -691,7 +689,9 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
     Widget media;
     if (!widget.playbackEnabled || !widget.isActive) {
       final poster = _posterFile;
-      media = poster != null && poster.existsSync()
+      media = widget.showPreviewWhileLoading &&
+              poster != null &&
+              poster.existsSync()
           ? Image.file(poster, fit: widget.fit, filterQuality: FilterQuality.low)
           : _buildPlaceholder();
     } else if (_ready && player != null &&
@@ -731,9 +731,10 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
     return VisibilityDetector(
       key: _visibilityKey,
       onVisibilityChanged: (info) {
-        final nextVisible = info.visibleFraction >= .08;
+        final nextVisible = info.visibleFraction >= .05;
         if (nextVisible == _visible) return;
         _visible = nextVisible;
+        if (nextVisible) _failed = false;
         _syncPlayback();
       },
       child: media,
@@ -776,6 +777,7 @@ class ZenoraPickerImagePreview extends StatefulWidget {
     this.maxPixelDimension = 224,
     this.fit = BoxFit.contain,
     this.placeholder,
+    this.showPreviewWhileLoading = true,
   });
 
   final String url;
@@ -791,6 +793,7 @@ class ZenoraPickerImagePreview extends StatefulWidget {
   final int maxPixelDimension;
   final BoxFit fit;
   final Widget? placeholder;
+  final bool showPreviewWhileLoading;
 
   @override
   State<ZenoraPickerImagePreview> createState() =>
@@ -898,7 +901,7 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
   }
 
   Widget _placeholder() =>
-      widget.placeholder ?? const SizedBox.shrink();
+      widget.placeholder ?? const SizedBox.expand();
 
   Widget _networkImage(String source, {required bool protected}) {
     final target = widget.maxPixelDimension.clamp(64, 1024).toInt();
@@ -909,6 +912,10 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
       cacheHeight: target,
       filterQuality: FilterQuality.low,
       gaplessPlayback: true,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (frame == null && !wasSynchronouslyLoaded) return _placeholder();
+        return child;
+      },
       errorBuilder: (_, __, ___) {
         final original = widget.url.trim();
         if (!protected && original.isNotEmpty && original != source) {
@@ -919,6 +926,10 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
             cacheHeight: target,
             filterQuality: FilterQuality.low,
             gaplessPlayback: true,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (frame == null && !wasSynchronouslyLoaded) return _placeholder();
+              return child;
+            },
             errorBuilder: (_, __, ___) => _placeholder(),
           );
         }
@@ -931,26 +942,37 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
     if (!widget.isActive || !_visible) return _placeholder();
     final local = (_resolvedPath ?? widget.filePath ?? '').trim();
     if (local.isNotEmpty && File(local).existsSync()) {
+      final target = widget.maxPixelDimension.clamp(64, 1024).toInt();
       return Image.file(
         File(local),
         fit: widget.fit,
-        cacheWidth: widget.maxPixelDimension.clamp(64, 1024).toInt(),
-        cacheHeight: widget.maxPixelDimension.clamp(64, 1024).toInt(),
+        cacheWidth: target,
+        cacheHeight: target,
         filterQuality: FilterQuality.low,
         gaplessPlayback: true,
+        frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+          if (frame == null && !wasSynchronouslyLoaded) return _placeholder();
+          return child;
+        },
         errorBuilder: (_, __, ___) => _placeholder(),
       );
     }
     final protected = _hasProtectedDownloadUrl;
     final preview = (widget.previewUrl ?? '').trim();
     if (protected) {
-      if (preview.isEmpty || preview == widget.url.trim()) return _placeholder();
+      if (!widget.showPreviewWhileLoading ||
+          preview.isEmpty ||
+          preview == widget.url.trim()) {
+        return _placeholder();
+      }
       return TickerMode(
         enabled: false,
         child: _networkImage(preview, protected: true),
       );
     }
-    final source = preview.isNotEmpty ? preview : widget.url.trim();
+    final source = widget.showPreviewWhileLoading && preview.isNotEmpty
+        ? preview
+        : widget.url.trim();
     if (source.isEmpty) return _placeholder();
     return _networkImage(source, protected: false);
   }
@@ -960,7 +982,7 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
     return VisibilityDetector(
       key: _visibilityKey,
       onVisibilityChanged: (info) {
-        final next = info.visibleFraction >= .08;
+        final next = info.visibleFraction >= .05;
         if (next == _visible) return;
         _visible = next;
         _syncAnimation();

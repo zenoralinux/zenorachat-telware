@@ -261,6 +261,10 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       _syncPlayback();
       return;
     }
+    if (visible && !_visible) {
+      _failed = false;
+      _downloadProgress = null;
+    }
     setState(() => _visible = visible);
     _syncPlayback();
   }

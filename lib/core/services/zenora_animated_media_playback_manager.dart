@@ -3,171 +3,45 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 
-class _MediaLease {
-  _MediaLease({
-    required this.priority,
-    required this.sequence,
-    this.onPreempt,
-  });
-
-  int priority;
-  final int sequence;
-  final VoidCallback? onPreempt;
-  bool preemptRequested = false;
-}
-
-class _MediaWaiter {
-  _MediaWaiter({
-    required this.owner,
-    required this.priority,
-    required this.sequence,
-    this.onPreempt,
-  });
-
-  final Object owner;
-  int priority;
-  final int sequence;
-  final VoidCallback? onPreempt;
-  final Completer<bool> completer = Completer<bool>();
-}
-
-/// A bounded app-wide lease pool. Only initialized renderers own a lease.
-/// Waiting renderers must keep a static preview visible, never a loading UI.
+/// Tracks playback ownership for renderers that are actually visible.
+///
+/// Visibility is the admission policy: an offscreen widget releases its lease,
+/// while every visible widget may animate. There is no global decoder or
+/// image-animation count limit. Priority/preemption arguments stay source
+/// compatible with existing renderers but no longer cap or queue playback.
 class _MediaLeasePool {
-  _MediaLeasePool(this.maxActive);
-
-  final int maxActive;
-  final Map<Object, _MediaLease> _active = <Object, _MediaLease>{};
-  final Map<Object, _MediaWaiter> _waiting = <Object, _MediaWaiter>{};
-  int _sequence = 0;
+  final Set<Object> _active = <Object>{};
 
   int get activeCount => _active.length;
-  int get waitingCount => _waiting.length;
+  int get waitingCount => 0;
 
-  Future<bool> acquire(
-    Object owner, {
-    required int priority,
-    VoidCallback? onPreempt,
-  }) {
-    final active = _active[owner];
-    if (active != null) {
-      if (priority > active.priority) active.priority = priority;
-      return Future<bool>.value(true);
-    }
-
-    final pending = _waiting[owner];
-    if (pending != null) {
-      if (priority > pending.priority) pending.priority = priority;
-      _sortWaiters();
-      _requestPreemption();
-      return pending.completer.future;
-    }
-
-    if (_active.length < maxActive && _waiting.isEmpty) {
-      _active[owner] = _MediaLease(
-        priority: priority,
-        sequence: _sequence++,
-        onPreempt: onPreempt,
-      );
-      return Future<bool>.value(true);
-    }
-
-    final waiter = _MediaWaiter(
-      owner: owner,
-      priority: priority,
-      sequence: _sequence++,
-      onPreempt: onPreempt,
-    );
-    _waiting[owner] = waiter;
-    _sortWaiters();
-    _requestPreemption();
-    return waiter.completer.future;
+  Future<bool> acquire(Object owner) {
+    _active.add(owner);
+    return Future<bool>.value(true);
   }
 
-  void cancel(Object owner) {
-    final waiter = _waiting.remove(owner);
-    if (waiter != null && !waiter.completer.isCompleted) {
-      waiter.completer.complete(false);
-    }
-    _sortWaiters();
-  }
+  /// Acquisitions are granted immediately, so there are no pending requests.
+  /// Active owners release explicitly after leaving the viewport.
+  void cancel(Object owner) {}
 
   void release(Object owner) {
-    cancel(owner);
-    if (_active.remove(owner) == null) return;
-    _drain();
+    _active.remove(owner);
   }
 
-  bool isActive(Object owner) => _active.containsKey(owner);
-
-  void _sortWaiters() {
-    final ordered = _waiting.values.toList(growable: false)
-      ..sort((a, b) {
-        final byPriority = b.priority.compareTo(a.priority);
-        return byPriority != 0 ? byPriority : a.sequence.compareTo(b.sequence);
-      });
-    _waiting
-      ..clear()
-      ..addEntries(ordered.map((item) => MapEntry(item.owner, item)));
-  }
-
-  void _drain() {
-    _sortWaiters();
-    while (_active.length < maxActive && _waiting.isNotEmpty) {
-      final waiter = _waiting.values.first;
-      _waiting.remove(waiter.owner);
-      if (waiter.completer.isCompleted) continue;
-      _active[waiter.owner] = _MediaLease(
-        priority: waiter.priority,
-        sequence: waiter.sequence,
-        onPreempt: waiter.onPreempt,
-      );
-      waiter.completer.complete(true);
-    }
-    _requestPreemption();
-  }
-
-  void _requestPreemption() {
-    if (_active.length < maxActive || _waiting.isEmpty) return;
-    _sortWaiters();
-    final highest = _waiting.values.first;
-    final candidates = _active.entries
-        .where((entry) =>
-            entry.value.priority < highest.priority &&
-            entry.value.onPreempt != null &&
-            !entry.value.preemptRequested)
-        .toList(growable: false)
-      ..sort((a, b) => a.value.priority.compareTo(b.value.priority));
-
-    if (candidates.isEmpty) return;
-    final victim = candidates.first;
-    victim.value.preemptRequested = true;
-    scheduleMicrotask(() {
-      if (!_waiting.containsKey(highest.owner) ||
-          !identical(_active[victim.key], victim.value)) {
-        return;
-      }
-      try {
-        victim.value.onPreempt?.call();
-      } catch (error) {
-        debugPrint('Zenora media preemption callback failed: $error');
-      }
-    });
-  }
+  bool isActive(Object owner) => _active.contains(owner);
 }
 
 class ZenoraAnimatedMediaPlaybackManager {
   ZenoraAnimatedMediaPlaybackManager({
     int maxVideoDecoders = 1,
     int maxImageAnimations = 3,
-  })  : _video = _MediaLeasePool(maxVideoDecoders),
-        _images = _MediaLeasePool(maxImageAnimations);
+  });
 
   static final ZenoraAnimatedMediaPlaybackManager instance =
       ZenoraAnimatedMediaPlaybackManager();
 
-  final _MediaLeasePool _video;
-  final _MediaLeasePool _images;
+  final _MediaLeasePool _video = _MediaLeasePool();
+  final _MediaLeasePool _images = _MediaLeasePool();
 
   int get activeVideoDecoderCount => _video.activeCount;
   int get waitingVideoDecoderCount => _video.waitingCount;
@@ -179,7 +53,7 @@ class ZenoraAnimatedMediaPlaybackManager {
     int priority = 0,
     VoidCallback? onPreempt,
   }) =>
-      _video.acquire(owner, priority: priority, onPreempt: onPreempt);
+      _video.acquire(owner);
 
   void cancelVideoDecoder(Object owner) => _video.cancel(owner);
   void releaseVideoDecoder(Object owner) => _video.release(owner);
@@ -190,13 +64,12 @@ class ZenoraAnimatedMediaPlaybackManager {
     int priority = 0,
     VoidCallback? onPreempt,
   }) =>
-      _images.acquire(owner, priority: priority, onPreempt: onPreempt);
+      _images.acquire(owner);
 
   void cancelImageAnimation(Object owner) => _images.cancel(owner);
   void releaseImageAnimation(Object owner) => _images.release(owner);
   bool ownsImageAnimation(Object owner) => _images.isActive(owner);
 }
-
 
 typedef ZenoraScheduledMediaDownload = Future<String?> Function();
 

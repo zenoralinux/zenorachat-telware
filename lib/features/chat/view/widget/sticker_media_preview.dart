@@ -1,21 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/sticker_alpha_skeleton.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_picker_media_preview.dart';
 
-/// Low-resolution renderer shared by Sticker Picker, pack selector and sheets.
-/// Tile geometry remains controlled by the caller; only local decode/texture
-/// dimensions are reduced.
+/// Sticker media renderer shared by the picker, pack sheet and pack navigation.
+/// Regular sticker tiles stay blank until the original is ready; navigation
+/// icons may opt into a static poster to remain identifiable.
 class StickerMediaPreview extends StatelessWidget {
   const StickerMediaPreview({
     super.key,
     required this.url,
-    this.animated = false,
-    this.isActive = true,
+    required this.animated,
+    required this.isActive,
     this.posterOnly = false,
     this.fit = BoxFit.contain,
     this.placeholderUrl,
     this.cacheKey,
-    this.maxPixelDimension = 192,
+    this.maxPixelDimension = 176,
   });
 
   final String url;
@@ -35,33 +34,33 @@ class StickerMediaPreview extends StatelessWidget {
     final key = cacheKey ?? 'sticker-preview:' + url;
 
     if (isWebm || animated) {
-      return ZenoraPickerVideoPreview(
-        url: url,
-        cacheKey: key,
-        previewUrl: placeholderUrl,
-        isActive: isActive,
-        playbackEnabled: !posterOnly,
-        maxTexturePixels: maxPixelDimension,
-        priority: 20,
-        fit: fit,
-        placeholder: StickerAlphaSkeleton(
-          previewUrl: placeholderUrl ?? '',
-          animate: isActive,
+      return SizedBox.expand(
+        child: ZenoraPickerVideoPreview(
+          url: url,
+          cacheKey: key,
+          previewUrl: placeholderUrl,
+          isActive: isActive,
+          playbackEnabled: !posterOnly,
+          maxTexturePixels: maxPixelDimension,
+          priority: 20,
+          fit: fit,
+          showPreviewWhileLoading: posterOnly,
+          placeholder: const SizedBox.expand(),
         ),
       );
     }
 
-    return ZenoraPickerImagePreview(
-      url: url,
-      cacheKey: key,
-      isActive: isActive,
-      isAnimated: isAnimatedImage,
-      playbackEnabled: !posterOnly,
-      maxPixelDimension: maxPixelDimension,
-      fit: fit,
-      placeholder: StickerAlphaSkeleton(
-        previewUrl: placeholderUrl ?? '',
-        animate: isActive,
+    return SizedBox.expand(
+      child: ZenoraPickerImagePreview(
+        url: url,
+        cacheKey: key,
+        isActive: isActive,
+        isAnimated: isAnimatedImage,
+        playbackEnabled: !posterOnly,
+        maxPixelDimension: maxPixelDimension,
+        fit: fit,
+        showPreviewWhileLoading: posterOnly,
+        placeholder: const SizedBox.expand(),
       ),
     );
   }

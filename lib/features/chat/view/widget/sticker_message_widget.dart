@@ -8,7 +8,6 @@ import 'package:lottie/lottie.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/download_widget.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/sticker_alpha_skeleton.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_picker_media_preview.dart';
 
 class StickerMessageWidget extends StatefulWidget {
@@ -37,7 +36,6 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
     with WidgetsBindingObserver {
   String? _filePath;
   bool _isDownloading = false;
-  bool _stickerCompositionReady = false;
   bool _visible = false;
   bool _appActive = true;
   bool _animationLease = false;
@@ -70,7 +68,6 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath || oldWidget.url != widget.url) {
       _filePath = _existingPath(widget.filePath);
-      _stickerCompositionReady = false;
       if (_visible && _filePath == null && widget.url?.isNotEmpty == true) {
         _scheduleAutomaticDownload();
       }
@@ -206,12 +203,6 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Positioned.fill(
-            child: StickerAlphaSkeleton(
-              previewUrl: widget.previewUrl ?? '',
-              animate: _visible && _appActive,
-            ),
-          ),
           if (!_isDownloading)
             Center(
               child: DownloadWidget(
@@ -250,79 +241,68 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
         previewUrl: widget.previewUrl,
         cacheKey: 'chat-sticker:' + widget.stickerName,
         isActive: _visible && _appActive,
-        maxTexturePixels: null,
+        maxTexturePixels: 256,
         priority: 100,
         fit: BoxFit.contain,
+        showPreviewWhileLoading: false,
+        placeholder: const SizedBox.expand(),
       );
     }
 
     if (extension == 'tgs') {
-      return Stack(
-        alignment: Alignment.center,
-        children: [
-          if (!_stickerCompositionReady)
-            StickerAlphaSkeleton(previewUrl: widget.previewUrl ?? ''),
-          TickerMode(
-            enabled: _animationLease,
-            child: Lottie.file(
-              File(path),
-              width: 200,
-              height: 200,
-              fit: BoxFit.contain,
-              decoder: LottieComposition.decodeGZip,
-            onLoaded: (_) {
-              if (mounted && !_stickerCompositionReady) {
-                setState(() => _stickerCompositionReady = true);
-              }
-            },
-            ),
+      return SizedBox(
+        width: 200,
+        height: 200,
+        child: TickerMode(
+          enabled: _animationLease,
+          child: Lottie.file(
+            File(path),
+            width: 200,
+            height: 200,
+            fit: BoxFit.contain,
+            decoder: LottieComposition.decodeGZip,
           ),
-        ],
+        ),
       );
     }
 
     if (extension == 'json') {
-      return Stack(
-        alignment: Alignment.center,
-        children: [
-          if (!_stickerCompositionReady)
-            StickerAlphaSkeleton(previewUrl: widget.previewUrl ?? ''),
-          TickerMode(
-            enabled: _animationLease,
-            child: Lottie.file(
-              File(path),
-              width: 200,
-              height: 200,
-              fit: BoxFit.contain,
-            onLoaded: (_) {
-              if (mounted && !_stickerCompositionReady) {
-                setState(() => _stickerCompositionReady = true);
-              }
-            },
-            ),
+      return SizedBox(
+        width: 200,
+        height: 200,
+        child: TickerMode(
+          enabled: _animationLease,
+          child: Lottie.file(
+            File(path),
+            width: 200,
+            height: 200,
+            fit: BoxFit.contain,
           ),
-        ],
+        ),
       );
     }
 
     // Flutter's image codec renders static raster stickers and animates
     // supported GIF/WebP payloads without routing them through Lottie.
     final animatedImage = extension == 'webp' || extension == 'gif';
+    final decodePixelDimension = (200 * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(1, 256)
+        .toInt();
     return TickerMode(
       enabled: !animatedImage || _animationLease,
       child: Image.file(
         File(path),
         width: 200,
         height: 200,
+        cacheWidth: decodePixelDimension,
+        cacheHeight: decodePixelDimension,
         fit: BoxFit.contain,
         gaplessPlayback: true,
         filterQuality: FilterQuality.medium,
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
           if (frame == null && !wasSynchronouslyLoaded) {
-            return StickerAlphaSkeleton(
-              previewUrl: widget.previewUrl ?? '',
-              animate: _visible && _appActive,
-            );
+            return const SizedBox(width: 200, height: 200);
           }
           return child;
         },
@@ -345,15 +325,19 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
     return VisibilityDetector(
       key: _visibilityKey,
       onVisibilityChanged: (info) => _handleVisibility(info.visibleFraction),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(15),
-        child: path == null
-            ? _buildDownloadControl()
-            : GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: widget.onOpenPack,
-                child: _buildSticker(path),
-              ),
+      child: SizedBox(
+        width: 200,
+        height: 200,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: path == null
+              ? _buildDownloadControl()
+              : GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onOpenPack,
+                  child: _buildSticker(path),
+                ),
+        ),
       ),
     );
   }
