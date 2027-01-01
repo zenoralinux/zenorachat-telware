@@ -474,6 +474,9 @@ class _StickerPickerViewState extends State<StickerPickerView> {
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, setSheetState) {
           final enabled = _preferences.enabledPacks.toSet();
+          final availablePacks = catalog.packs
+              .where((pack) => pack.sendableStickers.isNotEmpty)
+              .toList(growable: false);
           return SafeArea(
             child: SizedBox(
               height: MediaQuery.of(sheetContext).size.height * .72,
@@ -506,7 +509,7 @@ class _StickerPickerViewState extends State<StickerPickerView> {
                   Expanded(
                     child: ListView.separated(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      itemCount: catalog.packs.where((pack) => pack.sendableStickers.isNotEmpty).length,
+                      itemCount: availablePacks.length,
                       separatorBuilder: (_, __) => Divider(
                         height: 1,
                         color: ZenoraThemeColors.of(sheetContext)
@@ -514,7 +517,7 @@ class _StickerPickerViewState extends State<StickerPickerView> {
                             .withOpacity(.10),
                       ),
                       itemBuilder: (context, index) {
-                        final pack = catalog.packs.where((pack) => pack.sendableStickers.isNotEmpty).elementAt(index);
+                        final pack = availablePacks[index];
                         final isAdded = enabled.contains(pack.slug);
                         final preview = pack.previewSticker;
                         final saving = _saving;
