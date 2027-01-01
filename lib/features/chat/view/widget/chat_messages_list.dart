@@ -460,10 +460,9 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           showInfo: widget.type != ChatType.private &&
               (widget.type != ChatType.group || isGroupStart),
           groupPosition: groupPosition,
-          // The bubble shader is resolved against viewport coordinates during
-          // paint. Do not attach every visible bubble to the ScrollController:
-          // that marked the full media-heavy bubble set dirty on each scroll.
-          bubbleRepaint: null,
+          // The render object filters scroll notifications to its visible
+          // viewport intersection, avoiding repainting cached off-screen rows.
+          bubbleRepaint: widget.scrollController,
           onOpenReplyPreview: widget.onOpenReplyPreview,
           nameColor: senderNameColor,
           highlights: widget.messageMatches[index] ?? const [MapEntry(0, 0)],
