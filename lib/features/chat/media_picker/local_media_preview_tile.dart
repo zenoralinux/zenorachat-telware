@@ -6,7 +6,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 
 import 'media_preview_cache.dart';
 
-/// A tiny process-wide animation budget shared by GIF and Sticker pickers.
+/// A tiny process-wide animation budget shared by chat, GIF and Sticker pickers.
 /// Waiting tiles remain on their locally-generated still poster until a slot
 /// is available; off-screen tiles release the slot and decoder immediately.
 class MediaAnimationCoordinator {
