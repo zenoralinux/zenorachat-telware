@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,31 @@ class ZenoraMediaPreviewCache {
 
   static final Map<String, Future<File?>> _inFlight = <String, Future<File?>>{};
   static const int _maxCacheBytes = 512 * 1024 * 1024;
+  static const int _maxConcurrentDownloads = 4;
+  static int _activeDownloads = 0;
+  static final Queue<Completer<void>> _downloadWaiters = Queue<Completer<void>>();
+  static DateTime? _lastPruneAt;
+  static Future<void>? _pruneInFlight;
+
+  static Future<void> _acquireDownloadSlot() async {
+    if (_activeDownloads < _maxConcurrentDownloads) {
+      _activeDownloads++;
+      return;
+    }
+    final waiter = Completer<void>();
+    _downloadWaiters.addLast(waiter);
+    await waiter.future;
+  }
+
+  static void _releaseDownloadSlot() {
+    while (_downloadWaiters.isNotEmpty) {
+      final next = _downloadWaiters.removeFirst();
+      if (next.isCompleted) continue;
+      next.complete();
+      return;
+    }
+    _activeDownloads = (_activeDownloads - 1).clamp(0, _maxConcurrentDownloads).toInt();
+  }
 
   /// A stable, process-independent cache filename. URL participates in the key so
   /// refreshed derivatives cannot accidentally reuse pixels from an older URL.
@@ -83,7 +109,9 @@ class ZenoraMediaPreviewCache {
       }
 
       final pending = _inFlight.putIfAbsent(destination.path, () async {
+        await _acquireDownloadSlot();
         try {
+          try {
           final client = ZenoraApiClient.instance;
           final apiOrigin = Uri.parse(client.apiBaseUrl).origin;
           final webOrigin = Uri.parse(client.webBaseUrl).origin;
@@ -135,9 +163,12 @@ class ZenoraMediaPreviewCache {
             }
             rethrow;
           }
-        } catch (error) {
-          debugPrint('Zenora media preview cache download failed: $error');
-          return null;
+          } catch (error) {
+            debugPrint('Zenora media preview cache download failed: $error');
+            return null;
+          }
+        } finally {
+          _releaseDownloadSlot();
         }
       });
 
@@ -155,6 +186,26 @@ class ZenoraMediaPreviewCache {
   }
 
   static Future<void> _prune(
+    Directory directory, {
+    required String keepPath,
+  }) {
+    final current = _pruneInFlight;
+    if (current != null) return current;
+    final last = _lastPruneAt;
+    if (last != null &&
+        DateTime.now().difference(last) < const Duration(minutes: 1)) {
+      return Future<void>.value();
+    }
+
+    final task = _pruneNow(directory, keepPath: keepPath).whenComplete(() {
+      _lastPruneAt = DateTime.now();
+      _pruneInFlight = null;
+    });
+    _pruneInFlight = task;
+    return task;
+  }
+
+  static Future<void> _pruneNow(
     Directory directory, {
     required String keepPath,
   }) async {
