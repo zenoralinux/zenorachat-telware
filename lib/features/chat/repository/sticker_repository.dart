@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/chat/media_picker/media_preview_cache.dart';
 import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
 
 /// Native repository for the same sticker endpoints used by Zenora Web.
@@ -8,9 +10,31 @@ class StickerRepository {
   StickerRepository({ZenoraApiClient? client})
       : _client = client ?? ZenoraApiClient.instance;
 
+  Future<StickerCatalog?> loadCachedCatalog() async {
+    try {
+      final file = await MediaPreviewCache.instance.accountFile('sticker_catalog_v1.json');
+      if (!await file.exists()) return null;
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map) return null;
+      return _resolveCatalog(StickerCatalog.fromMap(
+        decoded.map((key, value) => MapEntry(key.toString(), value)),
+      ));
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<StickerCatalog> loadCatalog() async {
     final payload = await _client.fetchStickerCatalog();
     final parsed = StickerCatalog.fromMap(payload);
+    try {
+      final file = await MediaPreviewCache.instance.accountFile('sticker_catalog_v1.json');
+      await file.writeAsString(jsonEncode(payload), flush: true);
+    } catch (_) {}
+    return _resolveCatalog(parsed);
+  }
+
+  StickerCatalog _resolveCatalog(StickerCatalog parsed) {
 
     // Keep JSON model parsing pure and testable. Resolve PHP-relative media
     // URLs only after the authenticated API client/environment is initialized.
