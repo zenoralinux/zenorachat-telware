@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/core/services/zenora_animated_media_playback_pool.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
@@ -14,48 +15,6 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
 import 'package:video_player/video_player.dart';
 import 'package:skeletonizer/skeletonizer.dart';
-
-/// Bounds concurrent decoders so long conversations cannot exhaust Android codecs.
-class _GifVideoPlaybackPool {
-  static const int _maxActive = 3;
-  static final Set<Object> _active = <Object>{};
-  static final List<_GifVideoPlaybackWaiter> _waiting =
-      <_GifVideoPlaybackWaiter>[];
-
-  static Future<bool> acquire(Object owner) {
-    if (_active.contains(owner)) return Future<bool>.value(true);
-    if (_active.length < _maxActive) {
-      _active.add(owner);
-      return Future<bool>.value(true);
-    }
-    final completer = Completer<bool>();
-    _waiting.add(_GifVideoPlaybackWaiter(owner, completer));
-    return completer.future;
-  }
-
-  static void cancel(Object owner) {
-    final index = _waiting.indexWhere((item) => identical(item.owner, owner));
-    if (index < 0) return;
-    final waiter = _waiting.removeAt(index);
-    if (!waiter.completer.isCompleted) waiter.completer.complete(false);
-  }
-
-  static void release(Object owner) {
-    if (!_active.remove(owner)) return;
-    while (_active.length < _maxActive && _waiting.isNotEmpty) {
-      final waiter = _waiting.removeAt(0);
-      if (waiter.completer.isCompleted) continue;
-      _active.add(waiter.owner);
-      waiter.completer.complete(true);
-    }
-  }
-}
-
-class _GifVideoPlaybackWaiter {
-  const _GifVideoPlaybackWaiter(this.owner, this.completer);
-  final Object owner;
-  final Completer<bool> completer;
-}
 
 /// Silent, looping GIF/video renderer with protected downloads and disk caching.
 class GifMediaPreview extends StatefulWidget {
@@ -441,7 +400,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         next = VideoPlayerController.networkUrl(uri);
       }
 
-      _hasDecoderSlot = await _GifVideoPlaybackPool.acquire(this);
+      _hasDecoderSlot = await ZenoraAnimatedMediaPlaybackPool.acquire(this);
       if (!_hasDecoderSlot || !mounted || !_canAnimate) {
         _releaseDecoderSlot();
         return;
@@ -491,13 +450,13 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   void _releaseDecoderSlot() {
     if (!_hasDecoderSlot) return;
     _hasDecoderSlot = false;
-    _GifVideoPlaybackPool.release(this);
+    ZenoraAnimatedMediaPlaybackPool.release(this);
   }
 
   Future<void> _disposeController() async {
     // Only the decoder belongs to this widget. The shared download continues
     // even when a message scrolls outside the viewport or its tile is disposed.
-    _GifVideoPlaybackPool.cancel(this);
+    ZenoraAnimatedMediaPlaybackPool.cancel(this);
     final current = _controller;
     _controller = null;
     _ready = false;
