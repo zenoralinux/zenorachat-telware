@@ -532,6 +532,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                       child: StickerMediaPreview(
                         url: section.preview!.url,
                         animated: section.preview!.isAnimatedVideo,
+                        placeholderUrl: section.preview!.previewUrl,
                       ),
                     )
                   : Icon(
@@ -598,6 +599,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                         child: StickerMediaPreview(
                           url: sticker.url,
                           animated: sticker.isAnimatedVideo,
+                          placeholderUrl: sticker.previewUrl,
                         ),
                       ),
                     ),
@@ -841,6 +843,7 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                           : StickerMediaPreview(
                               url: preview.url,
                               animated: preview.isAnimatedVideo,
+                              placeholderUrl: preview.previewUrl,
                             ),
                     ),
                     title: Text(pack.title, maxLines: 1, overflow: TextOverflow.ellipsis),
