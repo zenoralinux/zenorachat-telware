@@ -2263,6 +2263,7 @@ class MessageTileWidget extends ConsumerWidget {
         );
       case MessageContentType.sticker:
         return StickerMessageWidget(
+          messageKey: messageModel.id ?? messageModel.localId,
           onDownloadTap: onDownloadTap,
           filePath: messageModel.content?.toJson()["filePath"],
           url: messageModel.content?.toJson()["stickerUrl"],
