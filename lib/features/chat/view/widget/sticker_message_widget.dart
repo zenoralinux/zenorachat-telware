@@ -274,6 +274,8 @@ class _StickerWebmPlayerState extends State<_StickerWebmPlayer> {
   bool _isReady = false;
   bool _hasError = false;
   bool _hasDecoderSlot = false;
+  bool _initializing = false;
+  bool _restartAfterInitialization = false;
 
   @override
   void initState() {
@@ -286,14 +288,20 @@ class _StickerWebmPlayerState extends State<_StickerWebmPlayer> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath || oldWidget.isVisible != widget.isVisible) {
       if (!widget.isVisible || oldWidget.filePath != widget.filePath) {
+        if (_initializing && widget.isVisible) _restartAfterInitialization = true;
         unawaited(_disposeController());
       }
-      if (widget.isVisible) unawaited(_initialize());
+      if (widget.isVisible && !_initializing) unawaited(_initialize());
     }
   }
 
   Future<void> _initialize() async {
     if (!mounted || !widget.isVisible || _controller != null) return;
+    if (_initializing) {
+      _restartAfterInitialization = true;
+      return;
+    }
+    _initializing = true;
     _isReady = false;
     _hasError = false;
     VideoPlayerController? next;
@@ -331,7 +339,12 @@ class _StickerWebmPlayerState extends State<_StickerWebmPlayer> {
       await next?.dispose();
       if (identical(_controller, next)) _controller = null;
     } finally {
+      _initializing = false;
       if (_controller == null) _releaseDecoderSlot();
+      if (_restartAfterInitialization) {
+        _restartAfterInitialization = false;
+        if (mounted && widget.isVisible) unawaited(_initialize());
+      }
     }
   }
 
