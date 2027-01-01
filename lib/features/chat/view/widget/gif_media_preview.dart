@@ -714,7 +714,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
                 ),
               ),
             ),
-          if ((widget.manualDownload || widget.autoDownload) &&
+          if ((widget.manualDownload || (widget.autoDownload && _isVideo)) &&
               !hasLocalFile && !_ready && _visible && _appIsActive)
             Center(
               child: Material(
