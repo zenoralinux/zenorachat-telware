@@ -82,8 +82,9 @@ void main() {
       final deepOffset = controller.offset;
       expect(deepOffset, greaterThan(initialExtent * .5));
 
-      final currentExtent = controller.position.maxScrollExtent;
-      controller.jumpTo(currentExtent * .52);
+      // The lazy masonry slivers may refine maxScrollExtent after the first
+      // deep layout. Base the upward target on the offset actually reached.
+      controller.jumpTo(deepOffset * .52);
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump(const Duration(milliseconds: 16));
       await tester.pump(const Duration(milliseconds: 16));
