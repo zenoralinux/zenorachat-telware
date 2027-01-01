@@ -109,6 +109,38 @@ class _ZenoraVideoMessageWidgetState extends State<ZenoraVideoMessageWidget> {
     super.dispose();
   }
 
+  void _scheduleAutoDownload() {
+    if (!widget.autoDownloadEligible ||
+        widget.content.isUploading ||
+        widget.content.uploadFailed ||
+        _hasLocalFile ||
+        _downloadUrl.isEmpty) {
+      return;
+    }
+    var downloadStarted = false;
+    unawaited(ZenoraAutoDownloadCoordinator.instance.schedule(
+      cacheKey: _cacheKey,
+      mediaType: 'video',
+      sizeBytes: _size,
+      isMounted: () =>
+          downloadStarted || (mounted && widget.autoDownloadEligible),
+      attachToExisting: false,
+      download: () async {
+        downloadStarted = true;
+        await _downloadAutomatically();
+      },
+      cancel: () => ZenoraMediaTransferManager.instance.cancel(_cacheKey),
+    ));
+  }
+
+  Future<void> _downloadAutomatically() async {
+    if (_hasLocalFile) return;
+    await _downloadOrCancel();
+    if (!_hasLocalFile) {
+      throw StateError('Automatic video download did not complete.');
+    }
+  }
+
   Future<void> _restoreCachedFile() async {
     if (_downloadUrl.isEmpty) return;
     try {
