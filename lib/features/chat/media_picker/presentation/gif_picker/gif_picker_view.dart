@@ -123,7 +123,7 @@ class _GifPickerViewState extends State<GifPickerView> {
   Future<void> _persistUsage() async {
     try {
       final file = await _usageFile();
-      await file.writeAsString(jsonEncode(_lastUsedAt), flush: true);
+      await file.writeAsString(jsonEncode(_lastUsedAt.map((key, value) => MapEntry(key.toString(), value))), flush: true);
     } catch (error) {
       debugPrint('Local GIF usage index write failed: $error');
     }
