@@ -5,6 +5,7 @@ import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
 import 'package:telware_cross_platform/features/chat/media_picker/local_media_preview_tile.dart';
 import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
 import 'package:telware_cross_platform/features/chat/repository/sticker_repository.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_visual_tokens.dart';
 
 class StickerPickerView extends StatefulWidget {
   const StickerPickerView({
@@ -373,7 +374,7 @@ class _StickerPickerViewState extends State<StickerPickerView> {
   Widget _buildCollectionStrip(List<_StickerCollection> collections) {
     final colors = ZenoraThemeColors.of(context);
     return SizedBox(
-      height: 56,
+      height: ZenoraChatSpacing.pickerStripHeight,
       child: Row(
         children: [
           Expanded(
@@ -651,7 +652,9 @@ class _StickerPickerViewState extends State<StickerPickerView> {
                     url: sticker.url,
                     mime: sticker.mime,
                     fileName: sticker.name,
-                    animate: sticker.isAnimatedVideo,
+                    animate: sticker.isAnimatedVideo ||
+                        sticker.mime.toLowerCase() == 'image/gif' ||
+                        sticker.mime.toLowerCase() == 'image/webp',
                     borderRadius: 7,
                   ),
                   if (busy)
@@ -688,7 +691,7 @@ class _StickerPickerViewState extends State<StickerPickerView> {
         children: [
           Row(
             children: [
-              const SizedBox(width: 13),
+              const SizedBox(width: ZenoraChatSpacing.normal),
               Expanded(
                 child: Text(
                   'Stickers',
