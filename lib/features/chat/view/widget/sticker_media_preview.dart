@@ -38,6 +38,7 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
   bool _ready = false;
   bool _failed = false;
   bool _initializing = false;
+  bool _restartAfterInitialization = false;
   bool _hasDecoderSlot = false;
 
   void _handleVisibilityChanged(VisibilityInfo info) {
@@ -48,7 +49,13 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
         _visibilityTimer = null;
         if (!mounted || _visibleFraction < 0.45 || _visible) return;
         setState(() => _visible = true);
-        if (widget.animated) unawaited(_initialize());
+        if (widget.animated) {
+          if (_initializing) {
+            _restartAfterInitialization = true;
+          } else {
+            unawaited(_initialize());
+          }
+        }
       });
       return;
     }
@@ -71,8 +78,9 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
         oldWidget.placeholderUrl != widget.placeholderUrl) {
       _failed = false;
       _ready = false;
+      if (_initializing) _restartAfterInitialization = true;
       unawaited(_disposeController());
-      if (_visible && widget.animated) unawaited(_initialize());
+      if (_visible && widget.animated && !_initializing) unawaited(_initialize());
     }
   }
 
@@ -127,6 +135,10 @@ class _StickerMediaPreviewState extends State<StickerMediaPreview> {
     } finally {
       _initializing = false;
       if (_controller == null) _releaseDecoderSlot();
+      if (_restartAfterInitialization) {
+        _restartAfterInitialization = false;
+        if (mounted && _visible && widget.animated) unawaited(_initialize());
+      }
     }
   }
 
