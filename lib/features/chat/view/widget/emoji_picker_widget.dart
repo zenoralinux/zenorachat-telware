@@ -1230,18 +1230,36 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
     );
   }
 
+  String _gifStableKey(GifItem gif) => gif.uploadId > 0
+      ? 'upload:${gif.uploadId}'
+      : 'tenor:${gif.tenorId}';
+
   Widget _buildGridSection(
     List<GifItem> items, {
     required bool isSaved,
+    required String sectionId,
   }) {
+    final childIndexes = <String, int>{
+      for (var index = 0; index < items.length; index++)
+        _gifStableKey(items[index]): index,
+    };
     return SliverPadding(
+      key: ValueKey<String>('gif-section-padding-$sectionId'),
       padding: const EdgeInsets.fromLTRB(8, 2, 8, 12),
       sliver: SliverMasonryGrid.count(
+        key: ValueKey<String>('gif-section-grid-$sectionId'),
         crossAxisCount: 3,
         mainAxisSpacing: 7,
         crossAxisSpacing: 7,
         childCount: items.length,
-        itemBuilder: (context, index) => _gifTile(items[index], isSaved: isSaved),
+        findChildIndexCallback: (key) {
+          if (key is! ValueKey<String>) return null;
+          return childIndexes[key.value];
+        },
+        itemBuilder: (context, index) => KeyedSubtree(
+          key: ValueKey<String>(_gifStableKey(items[index])),
+          child: _gifTile(items[index], isSaved: isSaved),
+        ),
       ),
     );
   }
@@ -1288,6 +1306,7 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
     return RefreshIndicator(
       onRefresh: _loadSaved,
       child: CustomScrollView(
+        key: const PageStorageKey<String>('zenora-gif-picker-sections'),
         controller: _gridScrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
@@ -1305,7 +1324,11 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
                 ),
               ),
             ),
-            _buildGridSection(recentItems, isSaved: true),
+            _buildGridSection(
+              recentItems,
+              isSaved: true,
+              sectionId: 'recent',
+            ),
           ],
           if (savedItems.isNotEmpty) ...[
             SliverToBoxAdapter(
@@ -1321,7 +1344,11 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
                 ),
               ),
             ),
-            _buildGridSection(savedItems, isSaved: true),
+            _buildGridSection(
+              savedItems,
+              isSaved: true,
+              sectionId: 'saved',
+            ),
           ],
           const SliverToBoxAdapter(child: SizedBox(height: 8)),
         ],

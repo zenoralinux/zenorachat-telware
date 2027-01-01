@@ -218,6 +218,7 @@ on:
       - feat/zenora-unified-media-picker-performance-20270101
       - fix/zenora-gif-sticker-picker-crash-previews-20270101
       - fix/zenora-visible-sticker-playback-blank-loading-optimized-20270101
+      - fix/zenora-sticker-gif-picker-scroll-resource-budget-20270101
     paths-ignore:
       - '.github/workflows/zenora-release-apk.yml'
   workflow_dispatch:

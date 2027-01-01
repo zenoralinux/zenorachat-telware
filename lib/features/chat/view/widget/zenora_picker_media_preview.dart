@@ -73,6 +73,9 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
   bool _stopRequested = false;
   int _generation = 0;
   int _resumePositionMs = 0;
+  Timer? _retryTimer;
+  int _retryAttempt = 0;
+  static const int _maxAutomaticRetries = 3;
   late final Key _visibilityKey = UniqueKey();
 
   ZenoraAnimatedMediaPlaybackManager get _manager =>
@@ -83,6 +86,52 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
 
   bool get _canPlay =>
       _canShowPoster && widget.playbackEnabled && !_failed;
+
+  void _cancelRetry({bool resetAttempts = false}) {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    if (resetAttempts) _retryAttempt = 0;
+  }
+
+  void _markFailed(int generation, Object error) {
+    if (!mounted || generation != _generation) return;
+    debugPrint('Zenora picker video preview failed: $error');
+    setState(() => _failed = true);
+    _scheduleRetry(generation);
+  }
+
+  void _scheduleRetry(int generation) {
+    if (_retryAttempt >= _maxAutomaticRetries ||
+        !_canShowPoster ||
+        !widget.playbackEnabled) {
+      return;
+    }
+    _retryTimer?.cancel();
+    final delay = Duration(milliseconds: 800 * (1 << _retryAttempt));
+    _retryAttempt++;
+    _retryTimer = Timer(delay, () => _retryPlayback(generation));
+  }
+
+  void _retryPlayback(int generation) {
+    _retryTimer = null;
+    if (!mounted ||
+        generation != _generation ||
+        !_canShowPoster ||
+        !widget.playbackEnabled) {
+      return;
+    }
+    // FVP prepare/texture calls must finish before a replacement player is
+    // created. Keep the failure marker until native cleanup has completed.
+    if (_starting || _nativeOperationPending || _releasing) {
+      _retryTimer = Timer(
+        const Duration(milliseconds: 500),
+        () => _retryPlayback(generation),
+      );
+      return;
+    }
+    setState(() => _failed = false);
+    _syncPlayback();
+  }
 
   String get _source {
     final local = (widget.filePath ?? '').trim();
@@ -113,6 +162,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
         oldWidget.cacheKey != widget.cacheKey ||
         oldWidget.maxTexturePixels != widget.maxTexturePixels;
     if (sourceChanged) {
+      _cancelRetry(resetAttempts: true);
       _generation++;
       _failed = false;
       _ready = false;
@@ -132,7 +182,10 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appActive = state == AppLifecycleState.resumed;
-    if (_appActive && _visible) _failed = false;
+    if (_appActive && _visible && _failed) {
+      _cancelRetry(resetAttempts: true);
+      setState(() => _failed = false);
+    }
     _syncPlayback();
   }
 
@@ -294,6 +347,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
   void _syncPlayback() {
     if (_canShowPoster) {
       if (!widget.playbackEnabled) {
+        _cancelRetry();
         _stopRequested = true;
         _manager.cancelVideoDecoder(this);
         if (_starting || _nativeOperationPending) {
@@ -307,6 +361,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
       _stopRequested = false;
       _startPlayback();
     } else {
+      _cancelRetry();
       _generation++;
       _stopRequested = true;
       _manager.cancelVideoDecoder(this);
@@ -393,7 +448,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
           result = await prepareFuture.timeout(const Duration(seconds: 45));
           _nativeOperationPending = false;
         } on TimeoutException {
-          if (mounted && generation == _generation) setState(() => _failed = true);
+          _markFailed(generation, TimeoutException('FVP prepare timed out.'));
           _disposeAfterPending(next, prepareFuture);
           return;
         }
@@ -413,7 +468,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
           sourceSize = await textureSizeFuture.timeout(const Duration(seconds: 15));
           _nativeOperationPending = false;
         } on TimeoutException {
-          if (mounted && generation == _generation) setState(() => _failed = true);
+          _markFailed(generation, TimeoutException('FVP texture size timed out.'));
           _disposeAfterPending(next, textureSizeFuture);
           return;
         }
@@ -456,6 +511,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
 
         next.state = PlaybackState.playing;
         if (mounted && _isCurrent(generation, next)) {
+          _cancelRetry(resetAttempts: true);
           setState(() {
             _ready = true;
             _failed = false;
@@ -467,8 +523,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
       }
     } catch (error) {
       _nativeOperationPending = false;
-      debugPrint('Zenora picker video preview failed: $error');
-      if (mounted && generation == _generation) setState(() => _failed = true);
+      _markFailed(generation, error);
       if (next != null) {
         await _disposeFvpPlayer(next, savePoster: false);
         if (_canShowPoster &&
@@ -598,6 +653,15 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
     _sourceSize = null;
     _releaseLease();
     if (mounted) setState(() {});
+    if (mounted &&
+        _canPlay &&
+        !_failed &&
+        !_starting &&
+        !_releasing &&
+        _player == null &&
+        _fallbackController == null) {
+      _startPlayback();
+    }
   }
 
   Future<void> _releasePlayer({required bool savePoster}) async {
@@ -712,6 +776,27 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
           ),
         ),
       );
+    } else if (_failed && _canShowPoster) {
+      // A tiny terminal failure marker is not a skeleton or loading shimmer.
+      media = Semantics(
+        label: 'Animation could not be loaded',
+        child: Center(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              color: Color(0x55000000),
+              shape: BoxShape.circle,
+            ),
+            child: const Padding(
+              padding: EdgeInsets.all(3),
+              child: Icon(
+                Icons.refresh_rounded,
+                size: 14,
+                color: Colors.white70,
+              ),
+            ),
+          ),
+        ),
+      );
     } else if (_ready && fallback != null && fallback.value.isInitialized) {
       media = FittedBox(
         fit: widget.fit,
@@ -728,10 +813,18 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
     return VisibilityDetector(
       key: _visibilityKey,
       onVisibilityChanged: (info) {
-        final nextVisible = info.visibleFraction >= .05;
+        // Hysteresis avoids rapidly starting/stopping players at the viewport edge.
+        final nextVisible = _visible
+            ? info.visibleFraction >= .02
+            : info.visibleFraction >= .12;
         if (nextVisible == _visible) return;
         _visible = nextVisible;
-        if (nextVisible) _failed = false;
+        if (nextVisible) {
+          _cancelRetry(resetAttempts: true);
+          _failed = false;
+        } else {
+          _cancelRetry();
+        }
         _syncPlayback();
       },
       child: media,
@@ -741,6 +834,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _cancelRetry();
     _generation++;
     _stopRequested = true;
     _manager.cancelVideoDecoder(this);
@@ -804,6 +898,9 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
   bool _resolvingFile = false;
   String? _resolvedPath;
   int _fileGeneration = 0;
+  Timer? _protectedRetryTimer;
+  int _protectedRetryAttempt = 0;
+  static const int _maxProtectedRetries = 3;
   late final Key _visibilityKey = UniqueKey();
 
   ZenoraAnimatedMediaPlaybackManager get _manager =>
@@ -818,11 +915,36 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
   String get _protectedCacheKey =>
       widget.uploadId > 0 ? 'gif-' + widget.uploadId.toString() : widget.cacheKey;
 
+  void _cancelProtectedRetry({bool resetAttempts = false}) {
+    _protectedRetryTimer?.cancel();
+    _protectedRetryTimer = null;
+    if (resetAttempts) _protectedRetryAttempt = 0;
+  }
+
+  void _scheduleProtectedRetry() {
+    if (!_visible ||
+        !widget.isActive ||
+        !_hasLease ||
+        _protectedRetryAttempt >= _maxProtectedRetries) {
+      return;
+    }
+    final delay = Duration(milliseconds: 800 * (1 << _protectedRetryAttempt));
+    _protectedRetryAttempt++;
+    _protectedRetryTimer?.cancel();
+    _protectedRetryTimer = Timer(delay, () {
+      _protectedRetryTimer = null;
+      if (mounted && _visible && widget.isActive && _hasLease) {
+        unawaited(_resolveProtectedFile());
+      }
+    });
+  }
+
   Future<void> _resolveProtectedFile() async {
     if (!_hasProtectedDownloadUrl || _resolvingFile) return;
     final current = _resolvedPath ?? widget.filePath;
     if (current != null && current.trim().isNotEmpty &&
         await File(current.trim()).exists()) {
+      _cancelProtectedRetry(resetAttempts: true);
       _resolvedPath = current.trim();
       return;
     }
@@ -849,13 +971,17 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
           ),
         );
       }
-      if (generation == _fileGeneration &&
-          path != null && await File(path).exists()) {
+      if (path == null || !await File(path).exists()) {
+        throw StateError('Protected picker image download did not complete.');
+      }
+      if (generation == _fileGeneration) {
+        _cancelProtectedRetry(resetAttempts: true);
         _resolvedPath = path;
         if (mounted) setState(() {});
       }
     } catch (error) {
       debugPrint('Zenora picker protected image restore failed: $error');
+      _scheduleProtectedRetry();
     } finally {
       if (generation == _fileGeneration) _resolvingFile = false;
     }
@@ -864,6 +990,7 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
   void _syncAnimation() {
     if (!widget.isAnimated || !widget.playbackEnabled ||
         !widget.isActive || !_visible) {
+      _cancelProtectedRetry();
       _manager.cancelImageAnimation(this);
       if (_hasLease) {
         _hasLease = false;
@@ -893,7 +1020,14 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
         return;
       }
       setState(() => _hasLease = granted);
-      if (granted) unawaited(_resolveProtectedFile());
+      if (granted) {
+        setState(() => _hasLease = true);
+        unawaited(_resolveProtectedFile());
+      } else {
+        // A visibility transition may have cancelled the queued lease just
+        // before this tile became visible again.
+        _syncAnimation();
+      }
     }));
   }
 
@@ -979,9 +1113,16 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
     return VisibilityDetector(
       key: _visibilityKey,
       onVisibilityChanged: (info) {
-        final next = info.visibleFraction >= .05;
+        final next = _visible
+            ? info.visibleFraction >= .02
+            : info.visibleFraction >= .12;
         if (next == _visible) return;
         _visible = next;
+        if (next) {
+          _cancelProtectedRetry(resetAttempts: true);
+        } else {
+          _cancelProtectedRetry();
+        }
         _syncAnimation();
       },
       child: TickerMode(
@@ -1002,6 +1143,7 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
         oldWidget.fileName != widget.fileName ||
         oldWidget.uploadId != widget.uploadId;
     if (sourceChanged) {
+      _cancelProtectedRetry(resetAttempts: true);
       _fileGeneration++;
       _resolvedPath = null;
       _resolvingFile = false;
@@ -1019,6 +1161,7 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
 
   @override
   void dispose() {
+    _cancelProtectedRetry();
     _manager.cancelImageAnimation(this);
     if (_hasLease) _manager.releaseImageAnimation(this);
     super.dispose();

@@ -41,6 +41,8 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
   bool _animationLease = false;
   bool _requestingAnimationLease = false;
   Timer? _visibilityDwellTimer;
+  int _downloadRetryAttempt = 0;
+  static const int _maxDownloadRetries = 3;
   late final Key _visibilityKey = UniqueKey();
 
   ZenoraAnimatedMediaPlaybackManager get _playbackManager =>
@@ -67,6 +69,8 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
   void didUpdateWidget(covariant StickerMessageWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath || oldWidget.url != widget.url) {
+      _downloadRetryAttempt = 0;
+      _visibilityDwellTimer?.cancel();
       _filePath = _existingPath(widget.filePath);
       if (_visible && _filePath == null && widget.url?.isNotEmpty == true) {
         _scheduleAutomaticDownload();
@@ -75,10 +79,12 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
     }
   }
 
-  void _scheduleAutomaticDownload() {
+  void _scheduleAutomaticDownload({
+    Duration delay = const Duration(milliseconds: 300),
+  }) {
     if (!_visible || !_appActive || _filePath != null || _isDownloading) return;
     _visibilityDwellTimer?.cancel();
-    _visibilityDwellTimer = Timer(const Duration(milliseconds: 300), () {
+    _visibilityDwellTimer = Timer(delay, () {
       if (mounted && _visible && _appActive &&
           _filePath == null && !_isDownloading) {
         unawaited(_downloadSticker());
@@ -86,14 +92,25 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
     });
   }
 
+  void _scheduleDownloadRetry() {
+    if (!_visible || !_appActive || _downloadRetryAttempt >= _maxDownloadRetries) {
+      return;
+    }
+    final delay = Duration(milliseconds: 800 * (1 << _downloadRetryAttempt));
+    _downloadRetryAttempt++;
+    _scheduleAutomaticDownload(delay: delay);
+  }
+
   void _handleVisibility(double fraction) {
-    final nextVisible = fraction >= .05;
+    final nextVisible = _visible ? fraction >= .02 : fraction >= .12;
     if (nextVisible == _visible) return;
     _visible = nextVisible;
-    if (_visible && _appActive && _filePath == null) {
-      _scheduleAutomaticDownload();
+    if (_visible) {
+      _downloadRetryAttempt = 0;
+      if (_appActive && _filePath == null) _scheduleAutomaticDownload();
     } else {
       _visibilityDwellTimer?.cancel();
+      _downloadRetryAttempt = 0;
     }
     _syncAnimationLease();
   }
@@ -130,7 +147,11 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
         if (granted) _playbackManager.releaseImageAnimation(this);
         return;
       }
-      setState(() => _animationLease = granted);
+      if (granted) {
+        setState(() => _animationLease = true);
+      } else {
+        _syncAnimationLease();
+      }
     }));
   }
 
@@ -138,6 +159,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appActive = state == AppLifecycleState.resumed;
     if (_appActive && _visible && _filePath == null) {
+      _downloadRetryAttempt = 0;
       _scheduleAutomaticDownload();
     } else {
       _visibilityDwellTimer?.cancel();
@@ -175,6 +197,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
       if (!mounted) return;
 
       if (path != null && File(path).existsSync()) {
+        _downloadRetryAttempt = 0;
         setState(() {
           _filePath = path;
           _isDownloading = false;
@@ -185,6 +208,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
         setState(() {
           _isDownloading = false;
         });
+        _scheduleDownloadRetry();
       }
     } catch (error) {
       debugPrint('Automatic sticker download failed: $error');
@@ -192,6 +216,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
         setState(() {
           _isDownloading = false;
         });
+        _scheduleDownloadRetry();
       }
     }
   }
