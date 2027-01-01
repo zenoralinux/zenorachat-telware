@@ -287,6 +287,7 @@ class _StickerWebmPlayerState extends State<_StickerWebmPlayer> {
   void didUpdateWidget(covariant _StickerWebmPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath || oldWidget.isVisible != widget.isVisible) {
+      if (widget.isVisible && _initializing) _restartAfterInitialization = true;
       if (!widget.isVisible || oldWidget.filePath != widget.filePath) {
         if (_initializing && widget.isVisible) _restartAfterInitialization = true;
         unawaited(_disposeController());
