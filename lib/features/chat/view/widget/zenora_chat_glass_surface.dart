@@ -26,25 +26,30 @@ class ZenoraChatGlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shape = BorderRadius.circular(radius);
-    return ClipRRect(
-      borderRadius: shape,
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: fillColor,
-            borderRadius: shape,
-            border: Border.all(color: strokeColor, width: 1),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: Colors.black.withOpacity(.08),
-                blurRadius: 16,
-                spreadRadius: -8,
-                offset: const Offset(0, 5),
-              ),
-            ],
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: shape,
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withOpacity(.08),
+            blurRadius: 16,
+            spreadRadius: -8,
+            offset: const Offset(0, 5),
           ),
-          child: Padding(padding: padding, child: child),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: shape,
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: fillColor,
+              borderRadius: shape,
+              border: Border.all(color: strokeColor, width: 1),
+            ),
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       ),
     );
