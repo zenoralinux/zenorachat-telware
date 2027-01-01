@@ -264,7 +264,15 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
   void _syncPlayback() {
     if (_canPlay) {
       _stopRequested = false;
-      unawaited(_ensurePoster());
+      // Only extract a remote first-frame poster when the decoder budget is
+      // full. When a slot is available, the player snapshot supplies the
+      // poster without opening a second media request.
+      if (_player == null &&
+          _fallbackController == null &&
+          _manager.activeVideoDecoderCount >= 2 &&
+          !_hasProtectedDownloadUrl) {
+        unawaited(_ensurePoster());
+      }
       _startPlayback();
     } else {
       _generation++;
