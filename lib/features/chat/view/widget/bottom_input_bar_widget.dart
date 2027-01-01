@@ -27,6 +27,8 @@ import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/emoji_picker_widget.dart';
 import 'package:telware_cross_platform/features/chat/utils/composer_text_policy.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/attachment_gallery_sheet.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_glass_surface.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_visual_tokens.dart';
 
 enum _ComposerCaptureMode { voice, videoNote }
 
@@ -1360,14 +1362,25 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
         !widget.audioRecorderService.isRecordingCompleted &&
         (isAnyCaptureActive || !_hasSendableText);
 
-    final Widget composerSurface = Container(
-      key: const ValueKey<String>('persistent-recording-composer-surface'),
-      padding: EdgeInsets.symmetric(
-        horizontal: widget.audioRecorderService.isRecordingCompleted ? 0 : 10,
-        vertical: 0,
-      ),
-      color: ZenoraThemeColors.of(context).composerSurface,
-      child: Column(
+    final Widget composerSurface = Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 5, 12, 5),
+      child: ZenoraChatGlassSurface(
+        radius: ZenoraChatGlassTokens.composerRadius,
+        blurSigma: 18,
+        fillColor: ZenoraThemeColors.of(context).composerSurface.withOpacity(
+          Theme.of(context).brightness == Brightness.dark ? .86 : .92,
+        ),
+        strokeColor:
+            ZenoraThemeColors.of(context).composerSecondaryText.withOpacity(.16),
+        padding: EdgeInsets.zero,
+        child: Container(
+          key: const ValueKey<String>('persistent-recording-composer-surface'),
+          padding: EdgeInsets.symmetric(
+            horizontal: widget.audioRecorderService.isRecordingCompleted ? 0 : 8,
+            vertical: 0,
+          ),
+          color: Colors.transparent,
+          child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (isVoiceTrimActive)
@@ -1432,7 +1445,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                     },
                                   )
                                 : SizedBox(
-                                    width: 40,
+                                    width: ZenoraChatSpacing.touchTarget,
                                     height: 48,
                                     child: IconButton(
                                       key: GlobalKeyCategoryManager.addKey(
@@ -1442,7 +1455,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                       visualDensity: VisualDensity.compact,
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints.tightFor(
-                                        width: 40,
+                                        width: ZenoraChatSpacing.touchTarget,
                                         height: 48,
                                       ),
                                       onPressed: _toggleEmojiPanel,
@@ -1475,7 +1488,7 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                                       ? 'Text not Allowed'
                                       : 'Message',
                                   hintStyle: TextStyle(
-                                    fontSize: 18,
+                                    fontSize: ZenoraChatTypeScale.body,
                                     color: themeColors.secondaryText,
                                     fontWeight: FontWeight.w400,
                                   ),
@@ -1569,7 +1582,9 @@ class BottomInputBarWidgetState extends ConsumerState<BottomInputBarWidget> {
                 return widget.onSendGif(uploadId);
               },
             ),
-        ],
+          ],
+          ),
+        ),
       ),
     );
 
