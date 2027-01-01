@@ -63,6 +63,77 @@ class _GifPickerViewState extends State<GifPickerView> {
   Future<File> _recentFile() =>
       MediaPreviewCache.instance.accountFile('gif_recent_v2.json');
 
+  Future<File> _savedFile() =>
+      MediaPreviewCache.instance.accountFile('gif_saved_v1.json');
+
+  Future<File> _usageFile() =>
+      MediaPreviewCache.instance.accountFile('gif_usage_v1.json');
+
+  final Map<int, int> _lastUsedAt = <int, int>{};
+
+  Future<void> _readUsage() async {
+    try {
+      final file = await _usageFile();
+      if (!await file.exists()) return;
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is Map) {
+        for (final entry in decoded.entries) {
+          final id = int.tryParse(entry.key.toString()) ?? 0;
+          final stamp = int.tryParse(entry.value.toString()) ?? 0;
+          if (id > 0 && stamp > 0) _lastUsedAt[id] = stamp;
+        }
+      }
+    } catch (error) {
+      debugPrint('Local GIF usage index read failed: $error');
+    }
+  }
+
+  Future<List<GifItem>> _readSaved() async {
+    try {
+      final file = await _savedFile();
+      if (!await file.exists()) return <GifItem>[];
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! List) return <GifItem>[];
+      return decoded.whereType<Map>().map((item) => GifItem.fromSavedMap(
+        item.map((key, value) => MapEntry(key.toString(), value)),
+      )).where((gif) => gif.uploadId > 0 && gif.url.isNotEmpty).toList();
+    } catch (error) {
+      debugPrint('Local Saved GIF cache read failed: $error');
+      return <GifItem>[];
+    }
+  }
+
+  Future<void> _persistSaved() async {
+    try {
+      final file = await _savedFile();
+      final payload = _saved.map((gif) => <String, dynamic>{
+        'upload_id': gif.uploadId, 'tenor_id': gif.tenorId,
+        'title': gif.title, 'url': gif.url, 'thumbnail_url': gif.previewUrl,
+        'download_url': gif.downloadUrl, 'stored_name': gif.storedName,
+        'file_path': gif.filePath, 'name': gif.name, 'mime': gif.mime,
+        'width': gif.width, 'height': gif.height, 'size_bytes': gif.sizeBytes,
+        'duration': gif.duration,
+      }).toList(growable: false);
+      await file.writeAsString(jsonEncode(payload), flush: true);
+    } catch (error) {
+      debugPrint('Local Saved GIF cache write failed: $error');
+    }
+  }
+
+  Future<void> _persistUsage() async {
+    try {
+      final file = await _usageFile();
+      await file.writeAsString(jsonEncode(_lastUsedAt), flush: true);
+    } catch (error) {
+      debugPrint('Local GIF usage index write failed: $error');
+    }
+  }
+
+  void _sortSavedByLastUse() {
+    _saved.sort((a, b) =>
+      (_lastUsedAt[b.uploadId] ?? 0).compareTo(_lastUsedAt[a.uploadId] ?? 0));
+  }
+
   Future<List<GifItem>> _readRecent() async {
     try {
       final file = await _recentFile();
@@ -115,18 +186,28 @@ class _GifPickerViewState extends State<GifPickerView> {
   Future<void> _load() async {
     if (!mounted) return;
     setState(() {
-      _loading = _feed.isEmpty && _recent.isEmpty && _saved.isEmpty;
-      _refreshing = _feed.isNotEmpty || _recent.isNotEmpty || _saved.isNotEmpty;
-      _feedError = null;
+      _loading = _saved.isEmpty;
+      _refreshing = _saved.isNotEmpty;
       _savedError = null;
     });
 
-    final localRecent = await _readRecent();
+    await _readUsage();
+    final localSaved = await _readSaved();
     if (!mounted) return;
-    setState(() => _recent = localRecent);
-
-    unawaited(_loadFeatured(reset: true));
+    _sortSavedByLastUseFor(localSaved);
+    setState(() {
+      _saved = localSaved;
+      _loading = false;
+      _refreshing = true;
+    });
+    // Cache-first: render the last known library immediately, then refresh
+    // silently. The picker never requests a discovery feed.
     unawaited(_loadSaved());
+  }
+
+  void _sortSavedByLastUseFor(List<GifItem> items) {
+    items.sort((a, b) =>
+      (_lastUsedAt[b.uploadId] ?? 0).compareTo(_lastUsedAt[a.uploadId] ?? 0));
   }
 
   Future<void> _loadFeatured({bool reset = false}) async {
@@ -174,13 +255,14 @@ class _GifPickerViewState extends State<GifPickerView> {
     try {
       final saved = await _repository.loadSavedGifs();
       if (!mounted) return;
+      _sortSavedByLastUseFor(saved);
       setState(() {
         _saved = saved;
         _savedError = null;
         _loading = false;
         _refreshing = false;
       });
-      unawaited(_persistRecent());
+      unawaited(_persistSaved());
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -230,12 +312,17 @@ class _GifPickerViewState extends State<GifPickerView> {
       final sent = await widget.onGifSelected(ready);
       if (!mounted) return;
       if (sent) {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        _lastUsedAt[ready.uploadId] = now;
         setState(() {
-          _recent.removeWhere((item) => item.uploadId == ready.uploadId);
-          _recent.insert(0, ready);
-          if (_recent.length > 30) _recent.removeRange(30, _recent.length);
+          _saved.removeWhere((item) => item.uploadId == ready.uploadId);
+          if (_saved.any((item) => item.uploadId == ready.uploadId) == false) {
+            _saved.add(ready);
+          }
+          _sortSavedByLastUse();
         });
-        unawaited(_persistRecent());
+        unawaited(_persistUsage());
+        unawaited(_persistSaved());
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not send this GIF.')),
@@ -362,24 +449,20 @@ class _GifPickerViewState extends State<GifPickerView> {
       padding: const EdgeInsets.fromLTRB(12, 5, 8, 8),
       child: Row(
         children: [
-          _tabButton('GIFs', 0, colors),
-          const SizedBox(width: 18),
-          _tabButton('Recent', 1, colors),
-          const SizedBox(width: 18),
-          _tabButton('Saved', 2, colors),
+          Text('Saved GIFs', style: TextStyle(
+            color: colors.composerSecondaryText,
+            fontSize: 13, fontWeight: FontWeight.w700,
+          )),
           const Spacer(),
           if (_refreshing)
             const Padding(
               padding: EdgeInsets.all(8),
-              child: SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 1.8),
-              ),
+              child: SizedBox(width: 16, height: 16,
+                child: CircularProgressIndicator(strokeWidth: 1.8)),
             )
           else
             IconButton(
-              tooltip: 'Refresh GIFs',
+              tooltip: 'Refresh Saved GIFs',
               visualDensity: VisualDensity.compact,
               onPressed: _load,
               icon: const Icon(Icons.refresh_rounded, size: 19),
@@ -530,20 +613,14 @@ class _GifPickerViewState extends State<GifPickerView> {
   @override
   Widget build(BuildContext context) {
     final colors = ZenoraThemeColors.of(context);
-    final items = _selectedTab == 0
-        ? _feed
-        : _selectedTab == 1
-            ? _recent
-            : _saved;
+    final items = _saved;
     return ColoredBox(
       color: colors.composerSurface,
       child: Column(
         children: [
           _buildTabs(),
           Expanded(
-            child: _selectedTab == 0
-                ? _buildGrid(items, saved: false, feed: true)
-                : _buildGrid(items, saved: _selectedTab == 2),
+            child: _buildGrid(items, saved: true),
           ),
         ],
       ),
