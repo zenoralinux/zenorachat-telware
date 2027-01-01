@@ -25,6 +25,32 @@ void main() {
       expect(MediaAnimationCoordinator.waitingCount, 0);
     });
 
+    test('app backgrounding cancels queued decoders and grants none until resume', () async {
+      final first = Object();
+      final second = Object();
+      final waiting = Object();
+
+      MediaAnimationCoordinator.setAppActive(true);
+      expect(await MediaAnimationCoordinator.acquire(first), isTrue);
+      expect(await MediaAnimationCoordinator.acquire(second), isTrue);
+      final pending = MediaAnimationCoordinator.acquire(waiting);
+      expect(MediaAnimationCoordinator.waitingCount, 1);
+
+      MediaAnimationCoordinator.setAppActive(false);
+      expect(await pending, isFalse);
+      expect(MediaAnimationCoordinator.waitingCount, 0);
+
+      MediaAnimationCoordinator.release(first);
+      MediaAnimationCoordinator.release(second);
+      expect(MediaAnimationCoordinator.activeCount, 0);
+      expect(await MediaAnimationCoordinator.acquire(Object()), isFalse);
+
+      MediaAnimationCoordinator.setAppActive(true);
+      expect(await MediaAnimationCoordinator.acquire(waiting), isTrue);
+      MediaAnimationCoordinator.release(waiting);
+      expect(MediaAnimationCoordinator.activeCount, 0);
+    });
+
     test('cancel removes a waiting tile without consuming a decoder slot', () async {
       final first = Object();
       final second = Object();
