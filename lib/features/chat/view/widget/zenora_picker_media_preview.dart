@@ -655,6 +655,7 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
           File(local),
           fit: widget.fit,
           cacheWidth: widget.maxPixelDimension.clamp(64, 1024).toInt(),
+          cacheHeight: widget.maxPixelDimension.clamp(64, 1024).toInt(),
           filterQuality: FilterQuality.low,
           gaplessPlayback: true,
         );
@@ -668,6 +669,7 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
         File(local),
         fit: widget.fit,
         cacheWidth: target,
+        cacheHeight: target,
         filterQuality: FilterQuality.low,
         gaplessPlayback: true,
         errorBuilder: (_, __, ___) => widget.placeholder ?? const SizedBox.shrink(),

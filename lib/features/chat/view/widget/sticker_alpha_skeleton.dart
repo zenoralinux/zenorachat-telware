@@ -108,6 +108,8 @@ class _StickerAlphaSkeletonState extends State<StickerAlphaSkeleton>
         child: Image.network(
         url,
         fit: BoxFit.contain,
+        cacheWidth: widget.width.round(),
+        cacheHeight: widget.height.round(),
         filterQuality: FilterQuality.low,
         gaplessPlayback: true,
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
