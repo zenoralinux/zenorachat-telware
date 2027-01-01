@@ -87,7 +87,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
   }
 
   void _handleVisibility(double fraction) {
-    final nextVisible = fraction >= .5;
+    final nextVisible = fraction >= .05;
     if (nextVisible == _visible) return;
     _visible = nextVisible;
     if (_visible && _appActive && _filePath == null) {

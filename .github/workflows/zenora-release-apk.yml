@@ -1569,7 +1569,7 @@ jobs:
           flutter test test/features/chat/zenora_animated_media_playback_manager_test.dart
           flutter test test/features/chat/zenora_media_download_scheduler_test.dart
           flutter test test/features/chat/zenora_media_poster_scheduler_test.dart
-          echo "Picker-local low-resolution rendering, single native video decoder, serialized poster extraction, visibility-gated image loading and bounded sticker downloads verified."
+          echo "Picker-local low-resolution rendering, uncapped in-viewport animation, serialized poster extraction, visibility-gated image loading and bounded sticker downloads verified."
 
       - name: Build release APK
         id: apk
