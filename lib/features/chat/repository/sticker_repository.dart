@@ -78,6 +78,23 @@ class StickerRepository {
     if (raw is! Map) {
       throw const ZenoraApiException('STICKER_PREFERENCES_RESPONSE_INVALID', 502);
     }
+    try {
+      final file = await MediaPreviewCache.instance.accountFile(
+        'sticker_catalog_v1.json',
+      );
+      if (await file.exists()) {
+        final cached = jsonDecode(await file.readAsString());
+        if (cached is Map) {
+          final updated = Map<String, dynamic>.from(
+            cached.map((key, value) => MapEntry(key.toString(), value)),
+          );
+          updated['preferences'] = raw;
+          await file.writeAsString(jsonEncode(updated), flush: true);
+        }
+      }
+    } catch (_) {
+      // A server save must still succeed when the optional local cache is unavailable.
+    }
     return StickerPreferences.fromMap(
       raw.map((key, value) => MapEntry(key.toString(), value)),
     );
