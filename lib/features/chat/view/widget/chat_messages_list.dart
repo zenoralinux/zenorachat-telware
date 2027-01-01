@@ -110,6 +110,18 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
   Timer? _autoDownloadScanDebounce;
   String _visibilityRoomId = '';
 
+  List<MessageModel>? _indexedMessages;
+  int _indexedMessageCount = 0;
+  final Map<String, int> _messageIndexById = <String, int>{};
+  final Map<String, List<MessageModel>> _threadsByParent =
+      <String, List<MessageModel>>{};
+
+  List<MessageModel>? _mediaQueueMessages;
+  int _mediaQueueMessageCount = 0;
+  String _mediaQueueRoomId = '';
+  final List<ZenoraMediaQueueItem> _mediaQueueItems =
+      <ZenoraMediaQueueItem>[];
+
   @override
   void initState() {
     super.initState();
@@ -261,55 +273,140 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
     super.dispose();
   }
 
+  bool _hasIdenticalMessagePrefix(
+    List<MessageModel> previous,
+    List<MessageModel> next,
+    int prefixLength,
+  ) {
+    if (next.length < prefixLength || previous.length < prefixLength) {
+      return false;
+    }
+    for (var index = 0; index < prefixLength; index++) {
+      if (!identical(previous[index], next[index])) return false;
+    }
+    return true;
+  }
+
+  void _appendMediaQueueMessage(MessageModel message, String roomId) {
+    final rawId = (message.id ?? '').trim();
+    final messageId = rawId.isNotEmpty ? rawId : message.localId.trim();
+    if (messageId.isEmpty) return;
+
+    final messageKey = '$roomId:$messageId';
+    final content = message.content;
+    if (message.messageContentType == MessageContentType.audio &&
+        content is AudioContent &&
+        content.isMusic != true) {
+      _mediaQueueItems.add(
+        ZenoraMediaQueueItem(
+          kind: ZenoraMediaQueueKind.voice,
+          messageKey: messageKey,
+          roomId: roomId,
+          messageId: messageId,
+          filePath: (content.filePath ?? '').trim(),
+          fileName: (content.fileName ?? 'voice.m4a').trim(),
+          downloadUrl: (content.downloadUrl ?? content.mediaUrl ?? '').trim(),
+          durationSeconds: content.duration ?? 0,
+        ),
+      );
+    } else if (message.messageContentType == MessageContentType.video &&
+        content is VideoContent &&
+        content.isVideoNote) {
+      _mediaQueueItems.add(
+        ZenoraMediaQueueItem(
+          kind: ZenoraMediaQueueKind.videoNote,
+          messageKey: messageKey,
+          roomId: roomId,
+          messageId: messageId,
+          filePath: (content.filePath ?? '').trim(),
+          fileName: (content.fileName ?? 'video-note.mp4').trim(),
+          downloadUrl: (content.downloadUrl ?? content.mediaUrl ?? '').trim(),
+          thumbnailUrl: (content.thumbnailUrl ?? '').trim(),
+          caption: (content.caption ?? '').trim(),
+          durationSeconds: content.duration ?? 0,
+        ),
+      );
+    }
+  }
+
   void _syncMediaQueue() {
     ZenoraVoicePlaybackService.ensureInitialized();
     ZenoraVideoNotePlaybackService.ensureInitialized();
     final roomId = (widget.chat?.id ?? widget.chatId ?? '').trim();
     if (roomId.isEmpty) return;
-    final queue = <ZenoraMediaQueueItem>[];
-    for (final message in widget.messages) {
-      final rawId = (message.id ?? '').trim();
-      final messageId = rawId.isNotEmpty
-          ? rawId
-          : message.localId.trim();
-      if (messageId.isEmpty) continue;
-      final messageKey = '$roomId:$messageId';
-      final content = message.content;
-      if (message.messageContentType == MessageContentType.audio &&
-          content is AudioContent &&
-          content.isMusic != true) {
-        queue.add(
-          ZenoraMediaQueueItem(
-            kind: ZenoraMediaQueueKind.voice,
-            messageKey: messageKey,
-            roomId: roomId,
-            messageId: messageId,
-            filePath: (content.filePath ?? '').trim(),
-            fileName: (content.fileName ?? 'voice.m4a').trim(),
-            downloadUrl: (content.downloadUrl ?? content.mediaUrl ?? '').trim(),
-            durationSeconds: content.duration ?? 0,
-          ),
+
+    final messages = widget.messages;
+    if (roomId == _mediaQueueRoomId &&
+        identical(_mediaQueueMessages, messages) &&
+        _mediaQueueMessageCount == messages.length) {
+      return;
+    }
+
+    final previousMessages = _mediaQueueMessages;
+    final canAppend = roomId == _mediaQueueRoomId &&
+        previousMessages != null &&
+        messages.length >= _mediaQueueMessageCount &&
+        _hasIdenticalMessagePrefix(
+          previousMessages,
+          messages,
+          _mediaQueueMessageCount,
         );
-      } else if (message.messageContentType == MessageContentType.video &&
-          content is VideoContent &&
-          content.isVideoNote) {
-        queue.add(
-          ZenoraMediaQueueItem(
-            kind: ZenoraMediaQueueKind.videoNote,
-            messageKey: messageKey,
-            roomId: roomId,
-            messageId: messageId,
-            filePath: (content.filePath ?? '').trim(),
-            fileName: (content.fileName ?? 'video-note.mp4').trim(),
-            downloadUrl: (content.downloadUrl ?? content.mediaUrl ?? '').trim(),
-            thumbnailUrl: (content.thumbnailUrl ?? '').trim(),
-            caption: (content.caption ?? '').trim(),
-            durationSeconds: content.duration ?? 0,
-          ),
-        );
+
+    if (!canAppend) _mediaQueueItems.clear();
+    final firstUnindexed = canAppend ? _mediaQueueMessageCount : 0;
+    for (var index = firstUnindexed; index < messages.length; index++) {
+      _appendMediaQueueMessage(messages[index], roomId);
+    }
+
+    _mediaQueueRoomId = roomId;
+    _mediaQueueMessages = messages;
+    _mediaQueueMessageCount = messages.length;
+    ZenoraMediaPlaybackQueueService.instance.updateRoomQueue(
+      roomId,
+      List<ZenoraMediaQueueItem>.unmodifiable(_mediaQueueItems),
+    );
+  }
+
+  void _indexMessageRange(List<MessageModel> messages, int startIndex) {
+    for (var index = startIndex; index < messages.length; index++) {
+      final message = messages[index];
+      final id = message.id;
+      if (id != null && id.isNotEmpty) _messageIndexById[id] = index;
+      final parentId = message.parentMessage;
+      if (parentId != null && parentId.isNotEmpty) {
+        (_threadsByParent[parentId] ??= <MessageModel>[]).add(message);
       }
     }
-    ZenoraMediaPlaybackQueueService.instance.updateRoomQueue(roomId, queue);
+  }
+
+  void _ensureMessageRelationshipIndexes() {
+    final messages = widget.messages;
+    final previousMessages = _indexedMessages;
+    final previousCount = _indexedMessageCount;
+    if (previousMessages != null &&
+        identical(previousMessages, messages) &&
+        previousCount == messages.length) {
+      return;
+    }
+
+    final canAppend = previousMessages != null &&
+        messages.length >= previousCount &&
+        _hasIdenticalMessagePrefix(
+          previousMessages,
+          messages,
+          previousCount,
+        );
+
+    if (!canAppend) {
+      _messageIndexById.clear();
+      _threadsByParent.clear();
+      _indexMessageRange(messages, 0);
+    } else {
+      _indexMessageRange(messages, previousCount);
+    }
+
+    _indexedMessages = messages;
+    _indexedMessageCount = messages.length;
   }
 
   bool _isSelected(MessageModel message) => widget.selectedMessageKeys
@@ -317,24 +414,11 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
 
   @override
   Widget build(BuildContext context) {
-    // Index message relationships once per build. The previous per-row
-    // indexWhere()/where() scans approached O(N^2) for long conversations.
-    final messageIndexById = <String, int>{};
-    final threadsByParent = <String, List<MessageModel>>{};
-    for (var messageIndex = 0;
-        messageIndex < widget.messages.length;
-        messageIndex++) {
-      final message = widget.messages[messageIndex];
-      final id = message.id;
-      if (id != null && id.isNotEmpty) {
-        messageIndexById[id] = messageIndex;
-      }
-      final parentId = message.parentMessage;
-      if (parentId != null && parentId.isNotEmpty) {
-        (threadsByParent[parentId] ??= <MessageModel>[]).add(message);
-      }
-    }
-
+    // Relationship maps are retained across local visibility/selection builds.
+    // Appended history adds only its new suffix; prepend/reorder replaces maps.
+    _ensureMessageRelationshipIndexes();
+    final messageIndexById = _messageIndexById;
+    final threadsByParent = _threadsByParent;
     final contentLength = widget.chatContent.length;
     return ListView.builder(
       reverse: true,
