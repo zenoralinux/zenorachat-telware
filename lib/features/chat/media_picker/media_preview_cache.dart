@@ -103,13 +103,14 @@ class MediaPreviewCache {
       const videoExtensions = <String>{'.mp4', '.webm', '.mov', '.m4v'};
       final hasVideoExtension = videoExtensions.contains(extension);
       final isGifFile = extension == '.gif';
-      // The local source file extension wins over the imported upload MIME.
-      // A Tenor GIF is imported to Zenora as MP4, but its cached local GIF
-      // source remains a GIF and must be decoded as an image, not a video.
+      final isWebpFile = extension == '.webp' || normalizedMime == 'image/webp';
+      // The local source file extension wins over imported upload MIME. GIF
+      // and WebP sources use the same shared animation budget as video tiles.
       final isVideo = hasVideoExtension ||
-          (!isGifFile && normalizedMime.startsWith('video/'));
-      final isAnimatedImage = isGifFile ||
-          (!hasVideoExtension && normalizedMime == 'image/gif');
+          (!isGifFile && !isWebpFile && normalizedMime.startsWith('video/'));
+      final isAnimatedImage = isGifFile || isWebpFile ||
+          (!hasVideoExtension &&
+              (normalizedMime == 'image/gif' || normalizedMime == 'image/webp'));
 
       final poster = File(
         p.join(directory.path, '${key}.poster.${isVideo ? 'jpg' : 'png'}'),
