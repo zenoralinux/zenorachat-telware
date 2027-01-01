@@ -255,42 +255,56 @@ class _ZenoraCachedMediaPreviewState extends State<ZenoraCachedMediaPreview> {
         ),
       );
 
+  int? _decodeCacheWidth(double logicalWidth, double devicePixelRatio) {
+    if (!logicalWidth.isFinite || logicalWidth <= 0) return null;
+    return (logicalWidth * devicePixelRatio).round().clamp(1, 3072).toInt();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<File?>(
-      future: _fileFuture,
-      builder: (context, snapshot) {
-        final file = snapshot.data;
-        if (file != null && file.existsSync()) {
-          return Image.file(
-            file,
-            width: widget.width,
-            height: widget.height,
-            fit: widget.fit,
-            gaplessPlayback: true,
-            filterQuality: FilterQuality.medium,
-            errorBuilder: (_, __, ___) => _errorPlaceholder(),
-          );
-        }
-        if (snapshot.connectionState != ConnectionState.done) {
-          return _placeholder();
-        }
-        // Chat-list previews fetch through the authenticated cache resolver.
-        // Do not retry with Image.network, which cannot attach the Zenora session.
-        if (!widget.fallbackToNetwork) return _errorPlaceholder();
-        // Keep a visible fallback for transient cache/network failures. A later
-        // rebuild/reopen retries the durable cache path with the same stable key.
-        return widget.url.trim().isEmpty
-            ? _errorPlaceholder()
-            : Image.network(
-                widget.url,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final requestedWidth = widget.width != null && widget.width!.isFinite
+            ? widget.width!
+            : constraints.maxWidth;
+        final cacheWidth = _decodeCacheWidth(
+          requestedWidth,
+          MediaQuery.devicePixelRatioOf(context),
+        );
+        return FutureBuilder<File?>(
+          future: _fileFuture,
+          builder: (context, snapshot) {
+            final file = snapshot.data;
+            if (file != null && file.existsSync()) {
+              return Image.file(
+                file,
                 width: widget.width,
                 height: widget.height,
+                cacheWidth: cacheWidth,
                 fit: widget.fit,
                 gaplessPlayback: true,
                 filterQuality: FilterQuality.medium,
                 errorBuilder: (_, __, ___) => _errorPlaceholder(),
               );
+            }
+            if (snapshot.connectionState != ConnectionState.done) {
+              return _placeholder();
+            }
+            if (!widget.fallbackToNetwork) return _errorPlaceholder();
+            return widget.url.trim().isEmpty
+                ? _errorPlaceholder()
+                : Image.network(
+                    widget.url,
+                    width: widget.width,
+                    height: widget.height,
+                    cacheWidth: cacheWidth,
+                    fit: widget.fit,
+                    gaplessPlayback: true,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, __, ___) => _errorPlaceholder(),
+                  );
+          },
+        );
       },
     );
   }
