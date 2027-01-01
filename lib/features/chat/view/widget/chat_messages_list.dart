@@ -340,10 +340,9 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
       reverse: true,
       controller: widget.scrollController,
       padding: const EdgeInsets.symmetric(vertical: 10),
-      // A focused pin jump asks ChatScreen to reveal a row inside an around_id
-      // page. Temporarily building that bounded page keeps the existing
-      // GlobalKey/Scrollable.ensureVisible path working with lazy rendering.
-      cacheExtent: widget.highlightedMessageId == null ? 900 : 12000,
+      // Keep a bounded prefetch window during normal reading and programmatic
+      // jumps. A highlight must never force thousands of media rows into cache.
+      cacheExtent: 900,
       itemCount: contentLength + 1,
       itemBuilder: (context, builderIndex) {
         // The original reversed SingleChildScrollView contained a normal
