@@ -124,6 +124,30 @@ class ZenoraApiClient {
   String get sessionToken =>
       _cookies['PHPSESSID'] ?? _cookies['zenorachat_auth'] ?? '';
 
+  /// Stable, non-secret account partition for local metadata caches.
+  ///
+  /// Load the persisted cookie jar before deriving the identity so cached
+  /// sticker/GIF catalogs remain reachable on an offline cold start.
+  Future<String> get localCacheIdentity async {
+    if (!Hive.isBoxOpen('zenora-session')) {
+      try {
+        await Hive.openBox<String>('zenora-session');
+      } catch (_) {}
+    }
+    await _ensureCookiesLoaded();
+    final identity = (_cookies['zenorachat_auth'] ??
+            _cookies['PHPSESSID'] ??
+            '')
+        .trim();
+    if (identity.isEmpty) return 'guest';
+    var hash = 0x811c9dc5;
+    for (final unit in identity.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
+  }
+
   bool get hasAuthenticatedCookie =>
       (_cookies['zenorachat_auth'] ?? '').isNotEmpty;
 
