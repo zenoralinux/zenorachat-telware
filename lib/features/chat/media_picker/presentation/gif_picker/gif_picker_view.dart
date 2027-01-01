@@ -379,6 +379,7 @@ class _GifPickerViewState extends State<GifPickerView> {
         }
         if (mounted) {
           setState(() => _saved.removeWhere((item) => item.uploadId == gif.uploadId));
+          unawaited(_persistSaved());
         }
       } else {
         final local = await _prepareLocalSource(gif);
@@ -393,7 +394,11 @@ class _GifPickerViewState extends State<GifPickerView> {
             ? imported
             : imported.copyWith(filePath: local.sourceFile.path);
         if (mounted && !_saved.any((item) => item.uploadId == savedItem.uploadId)) {
-          setState(() => _saved.insert(0, savedItem));
+          setState(() {
+            _saved.insert(0, savedItem);
+            _sortSavedByLastUse();
+          });
+          unawaited(_persistSaved());
         }
       }
     } catch (error) {
