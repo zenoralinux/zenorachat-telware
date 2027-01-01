@@ -556,12 +556,28 @@ class _ZenoraPhotoTileState extends State<_ZenoraPhotoTile> {
     if (_isVideo) return _thumbnailFallback();
     final path = _localPath;
     if (path != null && File(path).existsSync()) {
-      return Image.file(
-        File(path),
-        width: double.infinity,
-        height: double.infinity,
-        fit: widget.forceSquare ? BoxFit.cover : BoxFit.contain,
-        errorBuilder: (_, __, ___) => _thumbnailFallback(),
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final logicalWidth = constraints.maxWidth.isFinite &&
+                  constraints.maxWidth > 0
+              ? constraints.maxWidth
+              : 320.0;
+          final decodeWidth = (logicalWidth *
+                  MediaQuery.devicePixelRatioOf(context))
+              .round()
+              .clamp(1, 1600)
+              .toInt();
+          return Image.file(
+            File(path),
+            width: double.infinity,
+            height: double.infinity,
+            cacheWidth: decodeWidth,
+            fit: widget.forceSquare ? BoxFit.cover : BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => _thumbnailFallback(),
+          );
+        },
       );
     }
     return _thumbnailFallback();
