@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 import 'package:video_player/video_player.dart';
+import 'package:visibility_detector/visibility_detector.dart';
+import 'package:telware_cross_platform/features/chat/media_picker/local_media_preview_tile.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_utils.dart';
 import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/download_widget.dart';
@@ -31,10 +33,14 @@ class StickerMessageWidget extends StatefulWidget {
   State<StickerMessageWidget> createState() => _StickerMessageWidgetState();
 }
 
-class _StickerMessageWidgetState extends State<StickerMessageWidget> {
+class _StickerMessageWidgetState extends State<StickerMessageWidget>
+    with WidgetsBindingObserver {
   String? _filePath;
   bool _isDownloading = false;
   bool _stickerCompositionReady = false;
+  bool _visible = false;
+  bool _lottieAnimationActive = false;
+  bool _lottieSlotPending = false;
 
   String? _existingPath(String? path) {
     if (path == null || path.isEmpty) return null;
@@ -44,10 +50,57 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _filePath = _existingPath(widget.filePath);
-    if (_filePath == null && widget.url?.isNotEmpty == true) {
-      _scheduleAutomaticDownload();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      MediaAnimationCoordinator.setAppActive(true);
+      if (_visible) unawaited(_activateLottieAnimation());
+    } else {
+      MediaAnimationCoordinator.setAppActive(false);
+      _deactivateLottieAnimation();
     }
+  }
+
+  void _onVisibilityChanged(VisibilityInfo info) {
+    final nextVisible = info.visibleFraction >= 0.45;
+    if (nextVisible == _visible) return;
+    _visible = nextVisible;
+    if (nextVisible) {
+      if (_filePath == null && widget.url?.trim().isNotEmpty == true) {
+        _scheduleAutomaticDownload();
+      }
+      unawaited(_activateLottieAnimation());
+    } else {
+      _deactivateLottieAnimation();
+    }
+  }
+
+  Future<void> _activateLottieAnimation() async {
+    final path = _filePath;
+    if (!_visible || !MediaAnimationCoordinator.appActive || path == null) return;
+    final extension = stickerExtensionFromPath(path);
+    if (extension != 'tgs' && extension != 'json') return;
+    if (_lottieAnimationActive || _lottieSlotPending) return;
+    _lottieSlotPending = true;
+    final granted = await MediaAnimationCoordinator.acquire(this);
+    _lottieSlotPending = false;
+    if (!mounted || !_visible || !MediaAnimationCoordinator.appActive || !granted) {
+      if (granted) MediaAnimationCoordinator.release(this);
+      return;
+    }
+    setState(() => _lottieAnimationActive = true);
+  }
+
+  void _deactivateLottieAnimation() {
+    MediaAnimationCoordinator.cancel(this);
+    if (!_lottieAnimationActive) return;
+    _lottieAnimationActive = false;
+    MediaAnimationCoordinator.release(this);
+    if (mounted) setState(() {});
   }
 
   @override
@@ -64,7 +117,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
 
   void _scheduleAutomaticDownload() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _filePath == null && !_isDownloading) {
+      if (mounted && _visible && _filePath == null && !_isDownloading) {
         unawaited(_downloadSticker());
       }
     });
@@ -141,7 +194,11 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
     final extension = stickerExtensionFromPath(path);
 
     if (extension == 'webm') {
-      return _StickerWebmPlayer(filePath: path, previewUrl: widget.previewUrl ?? '');
+      return _StickerWebmPlayer(
+        filePath: path,
+        previewUrl: widget.previewUrl ?? '',
+        visible: _visible,
+      );
     }
 
     if (extension == 'tgs') {
@@ -156,6 +213,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
             height: 200,
             fit: BoxFit.contain,
             decoder: LottieComposition.decodeGZip,
+            animate: _lottieAnimationActive,
             onLoaded: (_) {
               if (mounted && !_stickerCompositionReady) {
                 setState(() => _stickerCompositionReady = true);
@@ -177,6 +235,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
             width: 200,
             height: 200,
             fit: BoxFit.contain,
+            animate: _lottieAnimationActive,
             onLoaded: (_) {
               if (mounted && !_stickerCompositionReady) {
                 setState(() => _stickerCompositionReady = true);
@@ -187,8 +246,22 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
       );
     }
 
-    // Flutter's image codec renders static raster stickers and animates
-    // supported GIF/WebP payloads without routing them through Lottie.
+    // Animated GIF/WebP stickers share the same visible-only decoder budget
+    // as picker tiles. Static formats keep the lightweight Image.file path.
+    if (extension == 'gif' || extension == 'webp') {
+      return SizedBox(
+        width: 200,
+        height: 200,
+        child: LocalMediaPreviewTile(
+          url: widget.url ?? '',
+          mime: extension == 'gif' ? 'image/gif' : 'image/webp',
+          fileName: widget.stickerName,
+          localFilePath: path,
+          fit: BoxFit.contain,
+          animate: true,
+        ),
+      );
+    }
     return Image.file(
       File(path),
       width: 200,
@@ -214,18 +287,31 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
   }
 
   @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _deactivateLottieAnimation();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final path = _existingPath(_filePath ?? widget.filePath);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(15),
-      child: path == null
-          ? _buildDownloadControl()
-          : GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onOpenPack,
-              child: _buildSticker(path),
-            ),
+    return VisibilityDetector(
+      key: ValueKey<String>(
+        'chat-sticker:${widget.stickerName}:${widget.url ?? ''}',
+      ),
+      onVisibilityChanged: _onVisibilityChanged,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: path == null
+            ? _buildDownloadControl()
+            : GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onOpenPack,
+                child: _buildSticker(path),
+              ),
+      ),
     );
   }
 }
@@ -238,84 +324,128 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget> {
 class _StickerWebmPlayer extends StatefulWidget {
   final String filePath;
   final String previewUrl;
+  final bool visible;
 
-  const _StickerWebmPlayer({required this.filePath, required this.previewUrl});
+  const _StickerWebmPlayer({
+    required this.filePath,
+    required this.previewUrl,
+    required this.visible,
+  });
 
   @override
   State<_StickerWebmPlayer> createState() => _StickerWebmPlayerState();
 }
 
-class _StickerWebmPlayerState extends State<_StickerWebmPlayer> {
+class _StickerWebmPlayerState extends State<_StickerWebmPlayer>
+    with WidgetsBindingObserver {
   VideoPlayerController? _controller;
   bool _isReady = false;
   bool _hasError = false;
+  bool _slotPending = false;
+  bool _hasSlot = false;
+
+  bool get _canPlay =>
+      mounted &&
+      widget.visible &&
+      (WidgetsBinding.instance.lifecycleState == null ||
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) &&
+      MediaAnimationCoordinator.appActive;
 
   @override
   void initState() {
     super.initState();
-    _initialize();
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.visible) unawaited(_initialize());
   }
 
   @override
   void didUpdateWidget(covariant _StickerWebmPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath) {
-      _initialize();
-    }
-  }
-
-  Future<void> _initialize() async {
-    final previous = _controller;
-    _controller = null;
-    _isReady = false;
-    _hasError = false;
-    await previous?.dispose();
-
-    if (!mounted) return;
-
-    final next = VideoPlayerController.file(File(widget.filePath));
-    _controller = next;
-
-    try {
-      await next.initialize();
-      if (!mounted || !identical(_controller, next)) {
-        await next.dispose();
-        return;
-      }
-
-      await next.setLooping(true);
-      await next.setVolume(0);
-      await next.play();
-
-      if (!mounted || !identical(_controller, next)) {
-        await next.dispose();
-        return;
-      }
-
-      setState(() {
-        _isReady = true;
-      });
-    } catch (error) {
-      debugPrint('Animated WebM sticker initialization failed: $error');
-      if (mounted && identical(_controller, next)) {
-        setState(() {
-          _hasError = true;
-        });
-      }
-      await next.dispose();
-      if (identical(_controller, next)) {
-        _controller = null;
+      unawaited(_disposePlayer());
+      _hasError = false;
+      if (widget.visible) unawaited(_initialize());
+    } else if (oldWidget.visible != widget.visible) {
+      if (widget.visible) {
+        unawaited(_initialize());
+      } else {
+        unawaited(_disposePlayer());
       }
     }
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      MediaAnimationCoordinator.setAppActive(true);
+      if (widget.visible) unawaited(_initialize());
+    } else {
+      unawaited(_disposePlayer());
+    }
+  }
+
+  Future<void> _initialize() async {
+    if (!_canPlay || _controller != null || _slotPending || _hasError) return;
+    _slotPending = true;
+    final granted = await MediaAnimationCoordinator.acquire(this);
+    _slotPending = false;
+    if (!_canPlay || !granted) {
+      if (granted) MediaAnimationCoordinator.release(this);
+      return;
+    }
+    _hasSlot = true;
+    final next = VideoPlayerController.file(File(widget.filePath));
+    _controller = next;
+    _isReady = false;
+    try {
+      await next.initialize();
+      if (!_canPlay || !identical(_controller, next)) {
+        await next.dispose();
+        return;
+      }
+      await next.setLooping(true);
+      await next.setVolume(0);
+      await next.play();
+      if (!_canPlay || !identical(_controller, next)) {
+        await next.dispose();
+        return;
+      }
+      setState(() => _isReady = true);
+    } catch (error) {
+      debugPrint('Animated WebM sticker initialization failed: $error');
+      if (mounted && identical(_controller, next)) {
+        setState(() => _hasError = true);
+      }
+      await next.dispose();
+      if (identical(_controller, next)) _controller = null;
+      _releaseSlot();
+    }
+  }
+
+  void _releaseSlot() {
+    if (!_hasSlot) return;
+    _hasSlot = false;
+    MediaAnimationCoordinator.release(this);
+  }
+
+  Future<void> _disposePlayer() async {
+    MediaAnimationCoordinator.cancel(this);
+    final current = _controller;
+    _controller = null;
+    _isReady = false;
+    _releaseSlot();
+    if (current != null) await current.dispose();
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    MediaAnimationCoordinator.cancel(this);
+    _releaseSlot();
     final controller = _controller;
     _controller = null;
-    if (controller != null) {
-      unawaited(controller.dispose());
-    }
+    if (controller != null) unawaited(controller.dispose());
     super.dispose();
   }
 
