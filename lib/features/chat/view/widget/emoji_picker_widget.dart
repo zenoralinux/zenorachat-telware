@@ -16,7 +16,7 @@ import 'package:telware_cross_platform/features/chat/repository/sticker_reposito
 import 'package:telware_cross_platform/features/chat/repository/gif_repository.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_media_preview.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_pack_sheet.dart';
-import 'package:telware_cross_platform/features/chat/view/widget/gif_media_preview.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_picker_media_preview.dart';
 
 enum EmojiPickerTab { emoji, stickers, gif }
 
@@ -106,6 +106,7 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
     final index = _tabController.index;
     if (index == _lastReportedTab) return;
     _lastReportedTab = index;
+    if (mounted) setState(() {});
     widget.onTabChanged?.call(index);
   }
 
@@ -185,9 +186,13 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
                     onEmojiSelected: widget.onEmojiSelected,
                   ),
                   _StickerPickerPanel(
+                    isActive: widget.emojiShowing && _tabController.index == 1,
                     onStickerSelected: widget.onStickerSelected,
                   ),
-                  _GifPickerPanel(onGifSelected: widget.onGifSelected),
+                  _GifPickerPanel(
+                    isActive: widget.emojiShowing && _tabController.index == 2,
+                    onGifSelected: widget.onGifSelected,
+                  ),
                 ],
               ),
             ),
@@ -222,8 +227,12 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
 }
 
 class _StickerPickerPanel extends StatefulWidget {
-  const _StickerPickerPanel({required this.onStickerSelected});
+  const _StickerPickerPanel({
+    required this.isActive,
+    required this.onStickerSelected,
+  });
 
+  final bool isActive;
   final Future<bool> Function(String stickerName) onStickerSelected;
 
   @override
@@ -237,12 +246,17 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
   final Map<String, GlobalKey> _sectionKeys = <String, GlobalKey>{};
   final GlobalKey _viewportKey = GlobalKey();
   StickerCatalog? _catalog;
+  final Map<String, StickerItem> _stickerByName = <String, StickerItem>{};
+  List<_StickerSection>? _cachedSections;
   StickerPreferences _preferences = const StickerPreferences();
   String _collection = 'recent';
   List<String> _sectionOrder = <String>[];
+  bool _showingManager = false;
   bool _loading = true;
   bool _saving = false;
   String? _error;
+
+  bool get _mediaActive => widget.isActive && !_showingManager;
 
   GlobalKey _keyFor(String sectionId) =>
       _sectionKeys.putIfAbsent(sectionId, () => GlobalKey());
@@ -274,7 +288,11 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
       if (!mounted) return;
       setState(() {
         _catalog = catalog;
+        _stickerByName
+          ..clear()
+          ..addEntries(catalog.stickers.map((item) => MapEntry(item.name, item)));
         _preferences = catalog.preferences;
+        _cachedSections = null;
         _loading = false;
         _refreshSectionOrder();
       });
@@ -291,17 +309,16 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
   List<StickerItem> _itemsForTokens(List<String> tokens) {
     final catalog = _catalog;
     if (catalog == null) return const <StickerItem>[];
-    final byName = <String, StickerItem>{
-      for (final item in catalog.stickers) item.name: item,
-    };
     return tokens
-        .map((token) => byName[token])
+        .map((token) => _stickerByName[token])
         .whereType<StickerItem>()
         .where((item) => item.isSendable)
         .toList(growable: false);
   }
 
   List<_StickerSection> _sections() {
+    final cached = _cachedSections;
+    if (cached != null) return cached;
     final catalog = _catalog;
     if (catalog == null) return const <_StickerSection>[];
     final items = <_StickerSection>[
@@ -327,7 +344,8 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
         preview: pack.previewSticker,
       ));
     }
-    return items;
+    _cachedSections = List<_StickerSection>.unmodifiable(items);
+    return _cachedSections!;
   }
 
   void _refreshSectionOrder() {
@@ -442,6 +460,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
       if (mounted) {
         setState(() {
           _preferences = saved;
+          _cachedSections = null;
           _refreshSectionOrder();
         });
       }
@@ -464,28 +483,39 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
       sticker.name,
       ..._preferences.recent.where((item) => item != sticker.name),
     ].take(40).toList(growable: false);
-    setState(() => _preferences = _preferences.copyWith(recent: recent));
+    setState(() {
+      _preferences = _preferences.copyWith(recent: recent);
+      _cachedSections = null;
+      _refreshSectionOrder();
+    });
   }
 
   Future<void> _openPackManager() async {
     final catalog = _catalog;
     if (catalog == null || _saving) return;
-    final saved = await showModalBottomSheet<StickerPreferences>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: ZenoraThemeColors.of(context).composerSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) => _StickerPackManagerSheet(
-        catalog: catalog,
-        preferences: _preferences,
-        repository: _repository,
-      ),
-    );
+    setState(() => _showingManager = true);
+    StickerPreferences? saved;
+    try {
+      saved = await showModalBottomSheet<StickerPreferences>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: ZenoraThemeColors.of(context).composerSurface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (context) => _StickerPackManagerSheet(
+          catalog: catalog,
+          preferences: _preferences,
+          repository: _repository,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _showingManager = false);
+    }
     if (!mounted || saved == null) return;
     setState(() {
-      _preferences = saved;
+      _preferences = saved!;
+      _cachedSections = null;
       _refreshSectionOrder();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncActiveCollection());
@@ -512,6 +542,10 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                       child: StickerMediaPreview(
                         url: section.preview!.url,
                         animated: section.preview!.isAnimatedVideo,
+                        isActive: active && _mediaActive,
+                        placeholderUrl: section.preview!.previewUrl,
+                        cacheKey: 'sticker-pack-icon:' + section.preview!.name,
+                        maxPixelDimension: 96,
                       ),
                     )
                   : Icon(
@@ -568,16 +602,28 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
                       onTap: () => _send(sticker),
-                      onLongPress: () => StickerPackSheet.show(
-                        context: context,
-                        stickerName: sticker.name,
-                        onSendSticker: widget.onStickerSelected,
-                      ),
+                      onLongPress: () async {
+                        setState(() => _showingManager = true);
+                        try {
+                          await StickerPackSheet.show(
+                            context: context,
+                            stickerName: sticker.name,
+                            catalog: _catalog,
+                            onSendSticker: widget.onStickerSelected,
+                          );
+                        } finally {
+                          if (mounted) setState(() => _showingManager = false);
+                        }
+                      },
                       child: Padding(
                         padding: const EdgeInsets.all(7),
                         child: StickerMediaPreview(
                           url: sticker.url,
                           animated: sticker.isAnimatedVideo,
+                          isActive: _mediaActive,
+                          placeholderUrl: sticker.previewUrl,
+                          cacheKey: 'sticker:' + sticker.name,
+                          maxPixelDimension: 176,
                         ),
                       ),
                     ),
@@ -632,10 +678,9 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                     controller: _selectorScrollController,
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    children: [
-                      for (final section in sections)
-                        _selectorButton(section),
-                    ],
+                    itemCount: sections.length,
+                    itemBuilder: (context, index) =>
+                        _selectorButton(sections[index]),
                   ),
                 ),
                 IconButton(
@@ -821,6 +866,10 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
                           : StickerMediaPreview(
                               url: preview.url,
                               animated: preview.isAnimatedVideo,
+                              isActive: true,
+                              placeholderUrl: preview.previewUrl,
+                              cacheKey: 'sticker-manager:' + preview.name,
+                              maxPixelDimension: 96,
                             ),
                     ),
                     title: Text(pack.title, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -861,8 +910,12 @@ class _StickerPackManagerSheetState extends State<_StickerPackManagerSheet> {
 }
 
 class _GifPickerPanel extends StatefulWidget {
-  const _GifPickerPanel({required this.onGifSelected});
+  const _GifPickerPanel({
+    required this.isActive,
+    required this.onGifSelected,
+  });
 
+  final bool isActive;
   final Future<bool> Function(GifItem gif) onGifSelected;
 
   @override
@@ -1132,22 +1185,32 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
               child: InkWell(
                 onTap: busy ? null : () => _sendGif(gif),
                 onLongPress: isSaved ? () => _showSavedGifActions(gif) : null,
-                child: GifMediaPreview(
-                  url: gif.url,
-                  mime: gif.mime,
-                  fileName: gif.name,
-                  filePath: gif.filePath,
-                  downloadUrl: gif.downloadUrl,
-                  previewUrl: preview != gif.url ? preview : null,
-                  uploadId: gif.uploadId,
-                  fit: BoxFit.cover,
-                  autoDownload: true,
-                  onDownloaded: (path) {
-                    if (gif.uploadId <= 0 || _downloadedPaths[gif.uploadId] == path) return;
-                    if (!mounted) return;
-                    setState(() => _downloadedPaths[gif.uploadId] = path);
-                  },
-                ),
+                child: gif.isVideo
+                    ? ZenoraPickerVideoPreview(
+                        url: gif.url,
+                        filePath: gif.filePath,
+                        previewUrl: preview != gif.url ? preview : null,
+                        cacheKey: key,
+                        isActive: widget.isActive,
+                        fit: BoxFit.cover,
+                        maxTexturePixels: 256,
+                        priority: 20,
+                        placeholder: const ColoredBox(
+                          color: Color(0xFF24262C),
+                        ),
+                      )
+                    : ZenoraPickerImagePreview(
+                        url: gif.url,
+                        filePath: gif.filePath,
+                        cacheKey: key,
+                        isActive: widget.isActive,
+                        isAnimated: true,
+                        maxPixelDimension: 256,
+                        fit: BoxFit.cover,
+                        placeholder: const ColoredBox(
+                          color: Color(0xFF24262C),
+                        ),
+                      ),
               ),
             ),
           ),

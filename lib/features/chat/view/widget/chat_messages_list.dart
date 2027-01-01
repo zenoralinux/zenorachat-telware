@@ -343,7 +343,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
       // A focused pin jump asks ChatScreen to reveal a row inside an around_id
       // page. Temporarily building that bounded page keeps the existing
       // GlobalKey/Scrollable.ensureVisible path working with lazy rendering.
-      cacheExtent: widget.highlightedMessageId == null ? 900 : 12000,
+      cacheExtent: widget.highlightedMessageId == null ? 900 : 2400,
       itemCount: contentLength + 1,
       itemBuilder: (context, builderIndex) {
         // The original reversed SingleChildScrollView contained a normal

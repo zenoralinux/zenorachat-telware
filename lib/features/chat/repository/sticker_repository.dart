@@ -1,5 +1,6 @@
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
+import 'package:telware_cross_platform/features/chat/utils/sticker_media_utils.dart';
 
 /// Native repository for the same sticker endpoints used by Zenora Web.
 class StickerRepository {
@@ -19,6 +20,11 @@ class StickerRepository {
         name: sticker.name,
         displayName: sticker.displayName,
         url: _client.resolvePublicUrl(sticker.url),
+        previewUrl: sticker.previewUrl.trim().isNotEmpty
+            ? _client.resolvePublicUrl(sticker.previewUrl)
+            : stickerPreviewUrlFromMediaUrl(
+                _client.resolvePublicUrl(sticker.url),
+              ),
         packSlug: sticker.packSlug,
         packTitle: sticker.packTitle,
       );

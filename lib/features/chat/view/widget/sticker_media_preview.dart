@@ -1,128 +1,63 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:video_player/video_player.dart';
-import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/sticker_alpha_skeleton.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_picker_media_preview.dart';
 
-/// Small lazy media renderer shared by the composer and sticker-pack sheet.
-class StickerMediaPreview extends StatefulWidget {
+/// Low-resolution renderer shared by Sticker Picker, pack selector and sheets.
+/// Tile geometry remains controlled by the caller; only local decode/texture
+/// dimensions are reduced.
+class StickerMediaPreview extends StatelessWidget {
   const StickerMediaPreview({
     super.key,
     required this.url,
     this.animated = false,
+    this.isActive = true,
     this.fit = BoxFit.contain,
     this.placeholderUrl,
+    this.cacheKey,
+    this.maxPixelDimension = 192,
   });
 
   final String url;
   final bool animated;
+  final bool isActive;
   final BoxFit fit;
   final String? placeholderUrl;
-
-  @override
-  State<StickerMediaPreview> createState() => _StickerMediaPreviewState();
-}
-
-class _StickerMediaPreviewState extends State<StickerMediaPreview> {
-  VideoPlayerController? _controller;
-  bool _ready = false;
-  bool _failed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.animated && widget.url.isNotEmpty) {
-      unawaited(_initialize());
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant StickerMediaPreview oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url ||
-        oldWidget.animated != widget.animated) {
-      unawaited(_disposeController());
-      _ready = false;
-      _failed = false;
-      if (widget.animated && widget.url.isNotEmpty) {
-        unawaited(_initialize());
-      }
-    }
-  }
-
-  Future<void> _initialize() async {
-    VideoPlayerController? next;
-    try {
-      final uri = Uri.tryParse(widget.url);
-      if (uri == null || !uri.hasScheme) {
-        throw const FormatException('Invalid sticker URL');
-      }
-      next = VideoPlayerController.networkUrl(uri);
-      _controller = next;
-      await next.initialize();
-      if (!mounted || !identical(_controller, next)) {
-        await next.dispose();
-        return;
-      }
-      await next.setLooping(true);
-      await next.setVolume(0);
-      await next.play();
-      if (mounted) setState(() => _ready = true);
-    } catch (error) {
-      debugPrint('Sticker preview initialization failed: $error');
-      if (mounted && identical(_controller, next)) {
-        setState(() => _failed = true);
-      }
-      await next?.dispose();
-      if (identical(_controller, next)) _controller = null;
-    }
-  }
-
-  Future<void> _disposeController() async {
-    final current = _controller;
-    _controller = null;
-    if (current != null) await current.dispose();
-  }
-
-  @override
-  void dispose() {
-    unawaited(_disposeController());
-    super.dispose();
-  }
+  final String? cacheKey;
+  final int maxPixelDimension;
 
   @override
   Widget build(BuildContext context) {
-    if (widget.url.isEmpty || _failed) {
-      return const Center(
-        child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
-      );
-    }
-    if (widget.animated) {
-      final controller = _controller;
-      if (!_ready || controller == null || !controller.value.isInitialized) {
-        return StickerAlphaSkeleton(previewUrl: widget.placeholderUrl ?? '');
-      }
-      return FittedBox(
-        fit: widget.fit,
-        child: SizedBox(
-          width: controller.value.size.width,
-          height: controller.value.size.height,
-          child: VideoPlayer(controller),
+    final normalized = url.trim().toLowerCase();
+    final isWebm = normalized.split('?').first.endsWith('.webm');
+    final isAnimatedImage = normalized.split('?').first.endsWith('.webp');
+    final key = cacheKey ?? 'sticker-preview:' + url;
+
+    if (isWebm || animated) {
+      return ZenoraPickerVideoPreview(
+        url: url,
+        cacheKey: key,
+        previewUrl: placeholderUrl,
+        isActive: isActive,
+        maxTexturePixels: maxPixelDimension,
+        priority: 20,
+        fit: fit,
+        placeholder: StickerAlphaSkeleton(
+          previewUrl: placeholderUrl ?? '',
+          animate: isActive,
         ),
       );
     }
-    return Image.network(
-      widget.url,
-      fit: widget.fit,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.medium,
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-        return StickerAlphaSkeleton(previewUrl: widget.placeholderUrl ?? '');
-      },
-      errorBuilder: (_, __, ___) => const Center(
-        child: Icon(Icons.broken_image_outlined, color: Palette.accentText),
+
+    return ZenoraPickerImagePreview(
+      url: url,
+      cacheKey: key,
+      isActive: isActive,
+      isAnimated: isAnimatedImage,
+      maxPixelDimension: maxPixelDimension,
+      fit: fit,
+      placeholder: StickerAlphaSkeleton(
+        previewUrl: placeholderUrl ?? '',
+        animate: isActive,
       ),
     );
   }

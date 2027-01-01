@@ -215,6 +215,7 @@ on:
       - fix/zenora-splash-hidden-group-only-mention-reply-20261217
       - feat/zenora-native-message-forwarding-20261217
       - fix/zenora-room-permissions-avatar-popup-menus-20261229
+      - feat/zenora-unified-media-picker-performance-20270101
     paths-ignore:
       - '.github/workflows/zenora-release-apk.yml'
   workflow_dispatch:
@@ -1081,11 +1082,12 @@ jobs:
           grep -Fq 'Future<bool> _sendSavedGifMessage(GifItem gif)' lib/features/chat/view/screens/thread_screen.dart
           grep -Fq 'onTap: () {}' lib/features/chat/view/widget/gif_message_widget.dart
           grep -Fq "final operationKey = '\$normalizedChatId:\$uploadId';" lib/features/chat/view_model/chatting_controller.dart
-          grep -Fq 'autoDownload: true' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'ZenoraPickerVideoPreview(' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'ZenoraPickerImagePreview(' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'isActive: widget.isActive' lib/features/chat/view/widget/emoji_picker_widget.dart
           grep -Fq 'SliverMasonryGrid.count' lib/features/chat/view/widget/emoji_picker_widget.dart
           grep -Fq 'crossAxisCount: 3' lib/features/chat/view/widget/emoji_picker_widget.dart
-          grep -Fq 'Skeletonizer' lib/features/chat/view/widget/emoji_picker_widget.dart
-          grep -Fq 'onDownloaded:' lib/features/chat/view/widget/emoji_picker_widget.dart
+          ! grep -Fq 'autoDownload: true' lib/features/chat/view/widget/emoji_picker_widget.dart
           grep -Fq 'addSentMessage(' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'notifier.updateMsgId(' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'zenora-gif-recent.json' lib/features/chat/view/widget/emoji_picker_widget.dart
@@ -1533,6 +1535,25 @@ jobs:
           flutter test test/features/chat/widgets/message_tile_widget_test.dart
           echo "Reaction display rules, one-shot context previews and standalone animated emoji verified."
 
+      - name: Verify unified low-resolution GIF and Sticker picker media engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter analyze --no-fatal-warnings --no-fatal-infos \
+            lib/core/services/zenora_animated_media_playback_manager.dart \
+            lib/features/chat/view/widget/zenora_picker_media_preview.dart \
+            lib/features/chat/view/widget/sticker_media_preview.dart \
+            lib/features/chat/view/widget/sticker_alpha_skeleton.dart \
+            lib/features/chat/view/widget/gif_media_preview.dart \
+            lib/features/chat/view/widget/sticker_message_widget.dart \
+            lib/features/chat/view/widget/emoji_picker_widget.dart \
+            lib/features/chat/view/widget/sticker_pack_sheet.dart \
+            lib/features/chat/repository/sticker_repository.dart \
+            lib/features/chat/view/widget/chat_messages_list.dart
+          flutter test test/features/chat/zenora_animated_media_playback_manager_test.dart
+          flutter test test/features/chat/zenora_media_download_scheduler_test.dart
+          echo "Picker-local low-resolution rendering, shared playback budgets, first-frame queue behavior and bounded sticker downloads verified."
+
       - name: Build release APK
         id: apk
         timeout-minutes: 45
@@ -1734,7 +1755,11 @@ jobs:
           - Music selections are sent as Zenora music messages through the authenticated chunk-upload API; local audio discovery and search do not call the Web/API backend.
           - Files attachment tab opens Android's native file picker, retains up to 20 locally selected Recent files, and reuses the existing gallery for uncompressed photos. The unused Telegram storage shortcut is omitted.
 
-          - GIF Picker uses a true three-column Masonry layout with original media ratios, skeleton placeholders, automatic preview downloads and silent looping playback.
+          - GIF Picker retains the three-column Masonry layout and original media ratios, with locally reduced-resolution previews, bounded silent looping playback and no full-file downloads triggered merely by scrolling.
+          - GIF and Sticker Picker use Android-local reduced-resolution rendering while preserving the existing tile sizes, aspect ratios and send payloads.
+          - Picker previews share bounded video-decoder and image-animation budgets with chat sticker/GIF playback; waiting items retain a static first-frame preview and resume when capacity is available.
+          - Sticker downloads start only after a visible dwell period and use a bounded, deduplicated local queue. Original media, chat playback and Media Viewer quality remain unchanged.
+          - No Web/API endpoint, schema or media-processing contract was changed.
           - GIF bubbles retain the standard media-message styling and use centered download/cancel/retry controls with inline silent looping playback after download.
           - Existing media upload and message behavior remains backward compatible. Sender-extracted music tags and artwork persistence require the companion API branch feat/zenora-music-client-metadata-artwork-20261222 to be deployed; without it, music messages still upload but the new sender-supplied tags and cover are not stored for receivers. Sticker packs and Save GIF from chat messages are retained.
           - Voice Trim keeps the existing composer gesture with inline trim preview and native Android AAC trimming; the original draft is preserved if trim preparation fails.

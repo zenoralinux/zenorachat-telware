@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
 import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/core/services/zenora_media_transfer_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_animated_media_playback_manager.dart';
 import 'package:telware_cross_platform/core/services/zenora_auto_download_coordinator.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_media_preview_effect.dart';
@@ -14,48 +15,6 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
 import 'package:video_player/video_player.dart';
 import 'package:skeletonizer/skeletonizer.dart';
-
-/// Bounds concurrent decoders so long conversations cannot exhaust Android codecs.
-class _GifVideoPlaybackPool {
-  static const int _maxActive = 3;
-  static final Set<Object> _active = <Object>{};
-  static final List<_GifVideoPlaybackWaiter> _waiting =
-      <_GifVideoPlaybackWaiter>[];
-
-  static Future<bool> acquire(Object owner) {
-    if (_active.contains(owner)) return Future<bool>.value(true);
-    if (_active.length < _maxActive) {
-      _active.add(owner);
-      return Future<bool>.value(true);
-    }
-    final completer = Completer<bool>();
-    _waiting.add(_GifVideoPlaybackWaiter(owner, completer));
-    return completer.future;
-  }
-
-  static void cancel(Object owner) {
-    final index = _waiting.indexWhere((item) => identical(item.owner, owner));
-    if (index < 0) return;
-    final waiter = _waiting.removeAt(index);
-    if (!waiter.completer.isCompleted) waiter.completer.complete(false);
-  }
-
-  static void release(Object owner) {
-    if (!_active.remove(owner)) return;
-    while (_active.length < _maxActive && _waiting.isNotEmpty) {
-      final waiter = _waiting.removeAt(0);
-      if (waiter.completer.isCompleted) continue;
-      _active.add(waiter.owner);
-      waiter.completer.complete(true);
-    }
-  }
-}
-
-class _GifVideoPlaybackWaiter {
-  const _GifVideoPlaybackWaiter(this.owner, this.completer);
-  final Object owner;
-  final Completer<bool> completer;
-}
 
 /// Silent, looping GIF/video renderer with protected downloads and disk caching.
 class GifMediaPreview extends StatefulWidget {
@@ -74,6 +33,7 @@ class GifMediaPreview extends StatefulWidget {
     this.autoDownload = false,
     this.autoDownloadEligible = false,
     this.manualDownload = false,
+    this.playbackPriority = 100,
     this.onDownloaded,
   });
 
@@ -90,6 +50,7 @@ class GifMediaPreview extends StatefulWidget {
   final bool autoDownload;
   final bool autoDownloadEligible;
   final bool manualDownload;
+  final int playbackPriority;
   final void Function(String path)? onDownloaded;
 
   @override
@@ -107,6 +68,8 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   bool _initializing = false;
   bool _visibilityCheckScheduled = false;
   bool _hasDecoderSlot = false;
+  bool _hasImageAnimationSlot = false;
+  bool _requestingImageAnimationSlot = false;
   bool _downloading = false;
   double? _downloadProgress;
   String? _downloadedPath;
@@ -140,6 +103,9 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   }
 
   bool get _canAnimate => _visible && _appIsActive && !_paused;
+
+  ZenoraAnimatedMediaPlaybackManager get _playbackManager =>
+      ZenoraAnimatedMediaPlaybackManager.instance;
 
   String get _downloadSource {
     final protected = (widget.downloadUrl ?? '').trim();
@@ -301,6 +267,11 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
 
   void _syncPlayback() {
     if (!_isVideo) {
+      if (_canAnimate && _isAnimatedImage) {
+        _requestImageAnimationSlot();
+      } else {
+        _releaseImageAnimationSlot();
+      }
       if ((widget.autoDownload || widget.enableTapToPause) &&
           _canAnimate &&
           _downloadSource.isNotEmpty &&
@@ -327,6 +298,49 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     } else if (_controller != null) {
       unawaited(_controller!.pause());
     }
+  }
+
+  bool get _isAnimatedImage {
+    final mime = widget.mime.toLowerCase();
+    final name = widget.fileName.toLowerCase();
+    final path = (widget.filePath ?? '').toLowerCase();
+    final url = widget.url.toLowerCase().split('?').first;
+    return mime == 'image/gif' ||
+        name.endsWith('.gif') ||
+        name.endsWith('.webp') ||
+        path.endsWith('.gif') ||
+        path.endsWith('.webp') ||
+        url.endsWith('.gif') ||
+        url.endsWith('.webp');
+  }
+
+  void _requestImageAnimationSlot() {
+    if (_hasImageAnimationSlot || _requestingImageAnimationSlot) return;
+    _requestingImageAnimationSlot = true;
+    unawaited(_playbackManager.acquireImageAnimation(
+      this,
+      priority: widget.playbackPriority,
+      onPreempt: () {
+        _hasImageAnimationSlot = false;
+        _requestingImageAnimationSlot = false;
+        _playbackManager.releaseImageAnimation(this);
+        if (mounted) setState(() {});
+      },
+    ).then((granted) {
+      _requestingImageAnimationSlot = false;
+      if (!mounted || !_canAnimate || !_isAnimatedImage) {
+        if (granted) _playbackManager.releaseImageAnimation(this);
+        return;
+      }
+      setState(() => _hasImageAnimationSlot = granted);
+    }));
+  }
+
+  void _releaseImageAnimationSlot() {
+    _playbackManager.cancelImageAnimation(this);
+    if (!_hasImageAnimationSlot) return;
+    _hasImageAnimationSlot = false;
+    _playbackManager.releaseImageAnimation(this);
   }
 
   Future<String?> _ensureDownloadedMedia() async {
@@ -424,12 +438,37 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     _initializing = true;
     VideoPlayerController? next;
     try {
-      // Finish the media transfer before reserving a hardware video decoder.
-      // The shared transfer manager owns the download independently of this
-      // widget, so scrolling the message off-screen does not cancel the file.
+      // Reserve a shared decoder lease before starting a full-media transfer.
+      // This also bounds visible GIF downloads while preserving the existing
+      // disk cache and in-flight transfer deduplication.
+      _hasDecoderSlot = await _playbackManager.acquireVideoDecoder(
+        this,
+        priority: widget.playbackPriority,
+        onPreempt: _onDecoderPreempted,
+      );
+      if (!_hasDecoderSlot || !mounted || !_canAnimate) {
+        _releaseDecoderSlot();
+        return;
+      }
+
       final localPath = await _ensureDownloadedMedia();
       if (localPath != null) widget.onDownloaded?.call(localPath);
       if (!mounted || !_canAnimate) return;
+
+      // A visibility change or higher-priority chat renderer may have released
+      // this lease while the transfer was in flight. Reacquire before creating
+      // a platform controller; never initialize an unbudgeted decoder.
+      if (!_playbackManager.ownsVideoDecoder(this)) {
+        _hasDecoderSlot = await _playbackManager.acquireVideoDecoder(
+          this,
+          priority: widget.playbackPriority,
+          onPreempt: _onDecoderPreempted,
+        );
+        if (!_hasDecoderSlot || !mounted || !_canAnimate) {
+          _releaseDecoderSlot();
+          return;
+        }
+      }
 
       if (localPath != null && await File(localPath).exists()) {
         next = VideoPlayerController.file(File(localPath));
@@ -441,14 +480,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         next = VideoPlayerController.networkUrl(uri);
       }
 
-      _hasDecoderSlot = await _GifVideoPlaybackPool.acquire(this);
-      if (!_hasDecoderSlot || !mounted || !_canAnimate) {
-        _releaseDecoderSlot();
-        return;
-      }
-
       if (!mounted || !_canAnimate) {
-        await next.dispose();
         _releaseDecoderSlot();
         return;
       }
@@ -491,13 +523,22 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   void _releaseDecoderSlot() {
     if (!_hasDecoderSlot) return;
     _hasDecoderSlot = false;
-    _GifVideoPlaybackPool.release(this);
+    _playbackManager.releaseVideoDecoder(this);
+  }
+
+  void _onDecoderPreempted() {
+    if (!_hasDecoderSlot) return;
+    unawaited(_disposeController().then((_) {
+      if (mounted && _canAnimate && !_failed) {
+        _syncPlayback();
+      }
+    }));
   }
 
   Future<void> _disposeController() async {
     // Only the decoder belongs to this widget. The shared download continues
     // even when a message scrolls outside the viewport or its tile is disposed.
-    _GifVideoPlaybackPool.cancel(this);
+    _playbackManager.cancelVideoDecoder(this);
     final current = _controller;
     _controller = null;
     _ready = false;
@@ -532,7 +573,8 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     }
   }
 
-  void _togglePlayback() {    if (!widget.enableTapToPause) return;
+  void _togglePlayback() {
+    if (!widget.enableTapToPause) return;
     if (_failed) {
       setState(() {
         _failed = false;
@@ -548,6 +590,8 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       } else {
         _syncPlayback();
       }
+    } else {
+      _syncPlayback();
     }
   }
 
@@ -677,6 +721,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       _syncPlayback();
     } else {
       if (_isVideo) unawaited(_disposeController());
+      _releaseImageAnimationSlot();
       if (mounted) setState(() {});
     }
   }
@@ -686,6 +731,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     WidgetsBinding.instance.removeObserver(this);
     _scrollPosition?.removeListener(_scheduleVisibilityCheck);
     _scrollPosition = null;
+    _releaseImageAnimationSlot();
     unawaited(_disposeController());
     super.dispose();
   }
@@ -719,7 +765,11 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         media = _buildPoster();
       }
     } else {
-      media = _buildImage();
+      media = TickerMode(
+        enabled: !_isAnimatedImage ||
+            (_canAnimate && _hasImageAnimationSlot),
+        child: _buildImage(),
+      );
     }
     return GestureDetector(
       behavior: HitTestBehavior.opaque,

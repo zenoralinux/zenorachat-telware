@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 /// Uses the transparent preview itself as an alpha mask for a Telegram-like
 /// shimmer. Transparent pixels stay transparent; no square backdrop is drawn.
@@ -8,11 +9,13 @@ class StickerAlphaSkeleton extends StatefulWidget {
     required this.previewUrl,
     this.width = 200,
     this.height = 200,
+    this.animate = true,
   });
 
   final String previewUrl;
   final double width;
   final double height;
+  final bool animate;
 
   @override
   State<StickerAlphaSkeleton> createState() => _StickerAlphaSkeletonState();
@@ -23,7 +26,30 @@ class _StickerAlphaSkeletonState extends State<StickerAlphaSkeleton>
   late final AnimationController _animation = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1250),
-  )..repeat();
+  );
+  bool _visible = false;
+  late final Key _visibilityKey = UniqueKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant StickerAlphaSkeleton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncAnimation();
+  }
+
+  void _syncAnimation() {
+    if (widget.animate && _visible) {
+      if (!_animation.isAnimating) _animation.repeat();
+    } else if (_animation.isAnimating) {
+      _animation.stop();
+      _animation.value = 0.5;
+    }
+  }
 
   @override
   void dispose() {
@@ -56,11 +82,30 @@ class _StickerAlphaSkeletonState extends State<StickerAlphaSkeleton>
   @override
   Widget build(BuildContext context) {
     final url = widget.previewUrl.trim();
-    if (url.isEmpty) return _fallback();
-    return SizedBox(
-      width: widget.width,
-      height: widget.height,
-      child: Image.network(
+    if (url.isEmpty) {
+      return VisibilityDetector(
+        key: _visibilityKey,
+        onVisibilityChanged: (info) {
+          final visible = info.visibleFraction >= .05;
+          if (visible == _visible) return;
+          _visible = visible;
+          _syncAnimation();
+        },
+        child: _fallback(),
+      );
+    }
+    return VisibilityDetector(
+      key: _visibilityKey,
+      onVisibilityChanged: (info) {
+        final visible = info.visibleFraction >= .05;
+        if (visible == _visible) return;
+        _visible = visible;
+        _syncAnimation();
+      },
+      child: SizedBox(
+        width: widget.width,
+        height: widget.height,
+        child: Image.network(
         url,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.low,
@@ -78,6 +123,7 @@ class _StickerAlphaSkeletonState extends State<StickerAlphaSkeleton>
           );
         },
         errorBuilder: (context, error, stackTrace) => _fallback(),
+        ),
       ),
     );
   }

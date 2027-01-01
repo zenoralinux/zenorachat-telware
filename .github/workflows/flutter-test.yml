@@ -11,6 +11,7 @@ on:
       - feat/zenora-telegram-attachment-gallery-stage1-20261220
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - main
+      - feat/zenora-unified-media-picker-performance-20270101
       - feat/zenora-readby-reaction-preview-20261230
       - fix/zenora-reaction-preview-anchor-card-avatar-cache-20261230
       - fix/zenora-reaction-preview-fixed-anchor-no-dividers-20261230
@@ -188,6 +189,8 @@ jobs:
           flutter test test/features/chat/utils/sticker_models_test.dart
           flutter test test/features/chat/utils/gif_models_test.dart
           flutter test test/features/chat/utils/gif_content_test.dart
+          flutter test test/features/chat/zenora_animated_media_playback_manager_test.dart
+          flutter test test/features/chat/zenora_media_download_scheduler_test.dart
 
       - name: Run reaction model, sync and UI regression tests
         run: |
@@ -283,6 +286,12 @@ jobs:
           test/core/theme/zenora_theme_colors_test.dart
           test/features/chat/zenora_chat_list_preview_mapper_test.dart
           lib/features/chat/view/widget/gif_media_preview.dart
+          lib/core/services/zenora_animated_media_playback_manager.dart
+          lib/features/chat/view/widget/zenora_picker_media_preview.dart
+          lib/features/chat/view/widget/sticker_media_preview.dart
+          lib/features/chat/view/widget/sticker_alpha_skeleton.dart
+          lib/features/chat/view/widget/sticker_pack_sheet.dart
+          lib/features/chat/repository/sticker_repository.dart
           lib/features/chat/view/widget/zenora_media_viewer.dart
           lib/features/user/view/widget/zenora_profile_photo_viewer.dart
           lib/features/chat/view/widget/video_note_player_widget.dart

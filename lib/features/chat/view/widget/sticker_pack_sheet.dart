@@ -9,10 +9,13 @@ class StickerPackSheet {
   static Future<void> show({
     required BuildContext context,
     required String stickerName,
+    StickerCatalog? catalog,
     required Future<bool> Function(String stickerName) onSendSticker,
   }) async {
     final repository = StickerRepository();
-    final catalogFuture = repository.loadCatalog();
+    final catalogFuture = catalog == null
+        ? repository.loadCatalog()
+        : Future<StickerCatalog>.value(catalog);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -246,7 +249,10 @@ class _StickerPackDetailState extends State<_StickerPackDetail> {
                               child: StickerMediaPreview(
                                 url: sticker.url,
                                 animated: sticker.isAnimatedVideo,
+                                isActive: true,
                                 placeholderUrl: sticker.previewUrl,
+                                cacheKey: 'sticker-pack-detail:' + sticker.name,
+                                maxPixelDimension: 176,
                               ),
                             ),
                           ),

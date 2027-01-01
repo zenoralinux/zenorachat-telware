@@ -1,0 +1,723 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:fvp/mdk.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:telware_cross_platform/core/services/zenora_animated_media_playback_manager.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/sticker_alpha_skeleton.dart';
+import 'package:video_player/video_player.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
+import 'package:visibility_detector/visibility_detector.dart';
+
+/// Local low-resolution renderer used only by GIF and Sticker picker surfaces.
+/// FVP's per-player texture size is limited without changing its global config,
+/// so chat video messages and the media viewer retain their original quality.
+class ZenoraPickerVideoPreview extends StatefulWidget {
+  const ZenoraPickerVideoPreview({
+    super.key,
+    required this.url,
+    required this.cacheKey,
+    this.filePath,
+    this.previewUrl,
+    this.isActive = true,
+    this.fit = BoxFit.contain,
+    this.maxTexturePixels = 224,
+    this.priority = 20,
+    this.placeholder,
+  });
+
+  final String url;
+  final String cacheKey;
+  final String? filePath;
+  final String? previewUrl;
+  final bool isActive;
+  final BoxFit fit;
+  final int? maxTexturePixels;
+  final int priority;
+  final Widget? placeholder;
+
+  @override
+  State<ZenoraPickerVideoPreview> createState() =>
+      _ZenoraPickerVideoPreviewState();
+}
+
+class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
+    with WidgetsBindingObserver {
+  Player? _player;
+  VideoPlayerController? _fallbackController;
+  ui.Size? _sourceSize;
+  File? _posterFile;
+  bool _visible = false;
+  bool _appActive = true;
+  bool _ready = false;
+  bool _starting = false;
+  bool _releasing = false;
+  bool _hasLease = false;
+  bool _failed = false;
+  bool _stopRequested = false;
+  int _generation = 0;
+  int _resumePositionMs = 0;
+  late final Key _visibilityKey = UniqueKey();
+
+  ZenoraAnimatedMediaPlaybackManager get _manager =>
+      ZenoraAnimatedMediaPlaybackManager.instance;
+
+  bool get _canPlay =>
+      mounted && widget.isActive && _visible && _appActive && !_failed;
+
+  String get _source {
+    final local = (widget.filePath ?? '').trim();
+    if (local.isNotEmpty && File(local).existsSync()) return local;
+    final raw = widget.url.trim();
+    if (raw.isEmpty) return '';
+    if (Uri.tryParse(raw)?.hasScheme == true) return raw;
+    return ZenoraApiClient.instance.resolvePublicUrl(raw);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _appActive = WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    unawaited(_restorePoster());
+  }
+
+  @override
+  void didUpdateWidget(covariant ZenoraPickerVideoPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final sourceChanged = oldWidget.url != widget.url ||
+        oldWidget.filePath != widget.filePath ||
+        oldWidget.cacheKey != widget.cacheKey ||
+        oldWidget.maxTexturePixels != widget.maxTexturePixels;
+    if (sourceChanged) {
+      _generation++;
+      _failed = false;
+      _ready = false;
+      _sourceSize = null;
+      _posterFile = null;
+      _resumePositionMs = 0;
+      unawaited(_releasePlayer(savePoster: false));
+      unawaited(_restorePoster());
+    }
+    if (sourceChanged || oldWidget.isActive != widget.isActive) {
+      _syncPlayback();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appActive = state == AppLifecycleState.resumed;
+    _syncPlayback();
+  }
+
+  String _stableHash(String value) {
+    var hash = 0x811c9dc5;
+    for (final unit in value.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0x7fffffff;
+    }
+    return hash.toRadixString(16);
+  }
+
+  Future<File> _posterCacheFile() async {
+    final support = await getApplicationSupportDirectory();
+    final directory = Directory(support.path + '/zenora-picker-frames');
+    await directory.create(recursive: true);
+    final identity = widget.cacheKey +
+        '|' +
+        _source +
+        '|' +
+        (widget.maxTexturePixels?.toString() ?? 'source') +
+        '|frame-v1';
+    return File(directory.path + '/frame_' + _stableHash(identity) + '.png');
+  }
+
+  Future<void> _restorePoster() async {
+    try {
+      final file = await _posterCacheFile();
+      if (!mounted || !await file.exists() || await file.length() <= 0) {
+        return;
+      }
+      if (mounted) setState(() => _posterFile = file);
+    } catch (error) {
+      debugPrint('Zenora picker poster cache lookup failed: $error');
+    }
+  }
+
+  ({int width, int height}) _targetSize(ui.Size sourceSize) {
+    final sourceWidth = sourceSize.width.round().clamp(1, 100000).toInt();
+    final sourceHeight = sourceSize.height.round().clamp(1, 100000).toInt();
+    final maxPixels = widget.maxTexturePixels;
+    if (maxPixels == null || maxPixels <= 0) {
+      return (width: sourceWidth, height: sourceHeight);
+    }
+    final sourceMax = sourceWidth > sourceHeight ? sourceWidth : sourceHeight;
+    final scale = (maxPixels / sourceMax).clamp(0.01, 1.0);
+    return (
+      width: (sourceWidth * scale).round().clamp(1, maxPixels).toInt(),
+      height: (sourceHeight * scale).round().clamp(1, maxPixels).toInt(),
+    );
+  }
+
+  Future<void> _ensurePoster() async {
+    if (_posterFile != null && await _posterFile!.exists()) return;
+    final source = _source;
+    if (source.isEmpty) return;
+    try {
+      final file = await _posterCacheFile();
+      if (await file.exists() && await file.length() > 0) {
+        if (mounted) setState(() => _posterFile = file);
+        return;
+      }
+      final maxPixels = widget.maxTexturePixels ?? 512;
+      final bytes = await VideoThumbnail.thumbnailData(
+        video: source,
+        imageFormat: ImageFormat.PNG,
+        maxWidth: maxPixels,
+        maxHeight: maxPixels,
+        timeMs: 0,
+        quality: 72,
+      ).timeout(const Duration(seconds: 12));
+      if (bytes == null || bytes.isEmpty || !mounted) return;
+      final temporary = File(
+        file.path + '.' + DateTime.now().microsecondsSinceEpoch.toString() + '.part',
+      );
+      await temporary.writeAsBytes(bytes, flush: true);
+      if (await file.exists()) await file.delete();
+      final saved = await temporary.rename(file.path);
+      if (mounted) setState(() => _posterFile = saved);
+    } catch (error) {
+      // Some OEM thumbnail extractors do not support every WebM variant.
+      // The cached sidecar preview remains the fallback in that case.
+      debugPrint('Zenora picker thumbnail extraction skipped: $error');
+    }
+  }
+
+  void _onPreempt() {
+    _generation++;
+    _stopRequested = true;
+    if (!_starting) {
+      unawaited(_releasePlayer(savePoster: true));
+    }
+  }
+
+  void _syncPlayback() {
+    if (_canPlay) {
+      _stopRequested = false;
+      unawaited(_ensurePoster());
+      _startPlayback();
+    } else {
+      _generation++;
+      _stopRequested = true;
+      _manager.cancelVideoDecoder(this);
+      if (!_starting) {
+        unawaited(_releasePlayer(savePoster: true));
+      }
+    }
+  }
+
+  bool _isCurrent(int generation, Player player) =>
+      mounted &&
+      generation == _generation &&
+      identical(_player, player) &&
+      _canPlay &&
+      !_stopRequested;
+
+  Future<void> _startPlayback() async {
+    if (_starting || _releasing ||
+        _player != null ||
+        _fallbackController != null ||
+        !_canPlay) {
+      return;
+    }
+
+    _starting = true;
+    final generation = ++_generation;
+    Player? next;
+    try {
+      final granted = await _manager.acquireVideoDecoder(
+        this,
+        priority: widget.priority,
+        onPreempt: _onPreempt,
+      );
+      if (!granted) return;
+      _hasLease = true;
+      if (!mounted || generation != _generation || !_canPlay) {
+        _releaseLease();
+        return;
+      }
+
+      final source = _source;
+      if (source.isEmpty) throw const FormatException('Empty media source');
+
+      if (Platform.isAndroid) {
+        next = Player();
+        _player = next;
+        next.mute = true;
+        next.loop = -1;
+        next.media = source;
+
+        final result = await next
+            .prepare()
+            .timeout(const Duration(seconds: 45));
+        // FVP 0.32.1 completes textureSize after prepare, including failures.
+        final sourceSize = await next.textureSize.timeout(
+          const Duration(seconds: 15),
+        );
+        if (result < 0 || sourceSize == null ||
+            sourceSize.width <= 0 || sourceSize.height <= 0) {
+          throw StateError('Picker video could not be prepared.');
+        }
+        _sourceSize = sourceSize;
+
+        final target = _targetSize(sourceSize);
+        final textureId = widget.maxTexturePixels == null
+            ? await next.updateTexture()
+            : await next.updateTexture(
+                width: target.width,
+                height: target.height,
+                fit: true,
+              );
+        if (textureId < 0) {
+          throw StateError('Picker video texture could not be created.');
+        }
+
+        if (!_isCurrent(generation, next)) {
+          _resumePositionMs = next.position;
+          await _disposeFvpPlayer(next, savePoster: true);
+          return;
+        }
+
+        if (_resumePositionMs > 0) {
+          await next.seek(position: _resumePositionMs);
+        }
+        if (!_isCurrent(generation, next)) {
+          _resumePositionMs = next.position;
+          await _disposeFvpPlayer(next, savePoster: true);
+          return;
+        }
+
+        next.state = PlaybackState.playing;
+        if (mounted && _isCurrent(generation, next)) {
+          setState(() {
+            _ready = true;
+            _failed = false;
+          });
+        }
+        unawaited(_savePoster(next, target.width, target.height));
+      } else {
+        await _startFallbackPlayer(source, generation);
+      }
+    } catch (error) {
+      debugPrint('Zenora picker video preview failed: $error');
+      if (mounted && generation == _generation) {
+        setState(() => _failed = true);
+      }
+      if (next != null) {
+        await _disposeFvpPlayer(next, savePoster: false);
+      } else {
+        await _releasePlayer(savePoster: false);
+      }
+    } finally {
+      _starting = false;
+      if (_player == null && _fallbackController == null) {
+        _releaseLease();
+      }
+      if (mounted && _canPlay && !_releasing && _player == null &&
+          _fallbackController == null && !_failed) {
+        _stopRequested = false;
+        _startPlayback();
+      }
+    }
+  }
+
+  Future<void> _startFallbackPlayer(String source, int generation) async {
+    final uri = Uri.tryParse(source);
+    final controller = source.startsWith('/') && File(source).existsSync()
+        ? VideoPlayerController.file(File(source))
+        : VideoPlayerController.networkUrl(
+            uri ?? (throw const FormatException('Invalid media URL')),
+          );
+    _fallbackController = controller;
+    await controller.initialize().timeout(const Duration(seconds: 45));
+    if (!mounted || generation != _generation || !_canPlay) {
+      _resumePositionMs = controller.value.position.inMilliseconds;
+      await controller.dispose();
+      if (identical(_fallbackController, controller)) {
+        _fallbackController = null;
+      }
+      _releaseLease();
+      return;
+    }
+    await controller.setLooping(true);
+    await controller.setVolume(0);
+    if (_resumePositionMs > 0) {
+      await controller.seekTo(Duration(milliseconds: _resumePositionMs));
+    }
+    await controller.play();
+    _sourceSize = ui.Size(
+      controller.value.size.width,
+      controller.value.size.height,
+    );
+    if (mounted) setState(() => _ready = true);
+  }
+
+  Future<void> _savePoster(Player player, int width, int height) async {
+    try {
+      if (player.textureId.value == null) return;
+      final bytes = await player.snapshot(width: width, height: height);
+      if (bytes == null || bytes.length < width * height * 4) return;
+      final completer = Completer<ui.Image>();
+      ui.decodeImageFromPixels(
+        bytes,
+        width,
+        height,
+        ui.PixelFormat.rgba8888,
+        completer.complete,
+      );
+      final image = await completer.future;
+      try {
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        if (png == null || png.lengthInBytes == 0) return;
+        final destination = await _posterCacheFile();
+        final temporary = File(
+          destination.path + '.' +
+              DateTime.now().microsecondsSinceEpoch.toString() + '.part',
+        );
+        await temporary.writeAsBytes(
+          png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+          flush: true,
+        );
+        if (await destination.exists()) await destination.delete();
+        final saved = await temporary.rename(destination.path);
+        if (mounted) setState(() => _posterFile = saved);
+      } finally {
+        image.dispose();
+      }
+    } catch (error) {
+      debugPrint('Zenora picker frame cache skipped: $error');
+    }
+  }
+
+  Future<void> _disposeFvpPlayer(
+    Player player, {
+    required bool savePoster,
+  }) async {
+    if (!identical(_player, player)) return;
+    _player = null;
+    _ready = false;
+    _resumePositionMs = player.position;
+    if (savePoster && _sourceSize != null && player.textureId.value != null) {
+      final target = _targetSize(_sourceSize!);
+      await _savePoster(player, target.width, target.height);
+    }
+    try {
+      player.state = PlaybackState.paused;
+      // FVP 0.32.1 exposes dispose as async-void. Keep the lease until the
+      // native texture has had time to be released before granting the next.
+      player.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 140));
+    } catch (error) {
+      debugPrint('Zenora picker player disposal skipped: $error');
+    }
+    _sourceSize = null;
+    _releaseLease();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _releasePlayer({required bool savePoster}) async {
+    if (_releasing) return;
+    _releasing = true;
+    try {
+      final player = _player;
+      if (player != null) {
+        await _disposeFvpPlayer(player, savePoster: savePoster);
+      }
+      final fallback = _fallbackController;
+      _fallbackController = null;
+      if (fallback != null) {
+        try {
+          _resumePositionMs = fallback.value.position.inMilliseconds;
+          await fallback.pause();
+          await fallback.dispose();
+        } catch (_) {}
+        _ready = false;
+        _releaseLease();
+        if (mounted) setState(() {});
+      } else if (player == null) {
+        _releaseLease();
+      }
+    } finally {
+      _releasing = false;
+      if (mounted && _canPlay && !_starting &&
+          _player == null && _fallbackController == null && !_failed) {
+        _stopRequested = false;
+        _startPlayback();
+      }
+    }
+  }
+
+  void _releaseLease() {
+    if (!_hasLease) {
+      _manager.cancelVideoDecoder(this);
+      return;
+    }
+    _hasLease = false;
+    _manager.releaseVideoDecoder(this);
+  }
+
+  Widget _buildPlaceholder() =>
+      widget.placeholder ??
+      StickerAlphaSkeleton(
+        previewUrl: '',
+        animate: widget.isActive && _visible && _appActive,
+      );
+
+  Widget _buildPoster() {
+    final poster = _posterFile;
+    if (poster != null && poster.existsSync()) {
+      return Image.file(
+        poster,
+        fit: widget.fit,
+        filterQuality: FilterQuality.low,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => _buildExternalPreview(),
+      );
+    }
+    return _buildExternalPreview();
+  }
+
+  Widget _buildExternalPreview() {
+    final preview = (widget.previewUrl ?? '').trim();
+    if (preview.isEmpty) return _buildPlaceholder();
+    return TickerMode(
+      enabled: false,
+      child: Image.network(
+        preview,
+        fit: widget.fit,
+        cacheWidth: widget.maxTexturePixels,
+        filterQuality: FilterQuality.low,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => _buildPlaceholder(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final player = _player;
+    final fallback = _fallbackController;
+    Widget media;
+    if (!widget.isActive) {
+      final poster = _posterFile;
+      media = poster != null && poster.existsSync()
+          ? Image.file(poster, fit: widget.fit, filterQuality: FilterQuality.low)
+          : _buildPlaceholder();
+    } else if (_ready && player != null &&
+        player.textureId.value != null && _sourceSize != null) {
+      final size = _sourceSize!;
+      media = FittedBox(
+        fit: widget.fit,
+        child: SizedBox(
+          width: size.width,
+          height: size.height,
+          child: ValueListenableBuilder<int?>(
+            valueListenable: player.textureId,
+            builder: (context, textureId, _) => textureId == null
+                ? _buildPoster()
+                : Texture(
+                    textureId: textureId,
+                    filterQuality: widget.maxTexturePixels == null
+                        ? FilterQuality.medium
+                        : FilterQuality.low,
+                  ),
+          ),
+        ),
+      );
+    } else if (_ready && fallback != null && fallback.value.isInitialized) {
+      media = FittedBox(
+        fit: widget.fit,
+        child: SizedBox(
+          width: fallback.value.size.width,
+          height: fallback.value.size.height,
+          child: VideoPlayer(fallback),
+        ),
+      );
+    } else {
+      media = _buildPoster();
+    }
+
+    return VisibilityDetector(
+      key: _visibilityKey,
+      onVisibilityChanged: (info) {
+        final nextVisible = info.visibleFraction >= .08;
+        if (nextVisible == _visible) return;
+        _visible = nextVisible;
+        _syncPlayback();
+      },
+      child: media,
+    );
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _generation++;
+    _stopRequested = true;
+    _manager.cancelVideoDecoder(this);
+    // Release the active native player even when prepare() is still pending.
+    // The generation guard makes any late completion dispose its stale player.
+    unawaited(_releasePlayer(savePoster: true));
+    super.dispose();
+  }
+}
+
+/// Bounded, low-resolution image/GIF/WebP renderer for picker tiles.
+/// When the animation budget is full, it keeps the already decoded first
+/// frame visible and resumes animation once a lease becomes available.
+class ZenoraPickerImagePreview extends StatefulWidget {
+  const ZenoraPickerImagePreview({
+    super.key,
+    required this.url,
+    required this.cacheKey,
+    this.filePath,
+    this.isActive = true,
+    this.isAnimated = false,
+    this.maxPixelDimension = 224,
+    this.fit = BoxFit.contain,
+    this.placeholder,
+  });
+
+  final String url;
+  final String cacheKey;
+  final String? filePath;
+  final bool isActive;
+  final bool isAnimated;
+  final int maxPixelDimension;
+  final BoxFit fit;
+  final Widget? placeholder;
+
+  @override
+  State<ZenoraPickerImagePreview> createState() =>
+      _ZenoraPickerImagePreviewState();
+}
+
+class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
+  bool _visible = false;
+  bool _hasLease = false;
+  bool _requesting = false;
+  late final Key _visibilityKey = UniqueKey();
+
+  ZenoraAnimatedMediaPlaybackManager get _manager =>
+      ZenoraAnimatedMediaPlaybackManager.instance;
+
+  void _syncAnimation() {
+    if (!widget.isAnimated || !widget.isActive || !_visible) {
+      _manager.cancelImageAnimation(this);
+      if (_hasLease) {
+        _hasLease = false;
+        _manager.releaseImageAnimation(this);
+      }
+      if (mounted) setState(() {});
+      return;
+    }
+    if (_hasLease || _requesting) return;
+    _requesting = true;
+    unawaited(_manager.acquireImageAnimation(
+      this,
+      priority: 20,
+      onPreempt: () {
+        _hasLease = false;
+        _requesting = false;
+        _manager.releaseImageAnimation(this);
+        if (mounted) setState(() {});
+        Future<void>.delayed(const Duration(milliseconds: 40), _syncAnimation);
+      },
+    ).then((granted) {
+      _requesting = false;
+      if (!mounted || !widget.isActive || !_visible || !widget.isAnimated) {
+        if (granted) _manager.releaseImageAnimation(this);
+        return;
+      }
+      setState(() => _hasLease = granted);
+    }));
+  }
+
+  Widget _buildImage() {
+    if (!widget.isActive) {
+      final local = (widget.filePath ?? '').trim();
+      if (local.isNotEmpty && File(local).existsSync()) {
+        return Image.file(
+          File(local),
+          fit: widget.fit,
+          cacheWidth: widget.maxPixelDimension.clamp(64, 1024).toInt(),
+          filterQuality: FilterQuality.low,
+          gaplessPlayback: true,
+        );
+      }
+      return _placeholder();
+    }
+    final target = widget.maxPixelDimension.clamp(64, 1024).toInt();
+    final local = (widget.filePath ?? '').trim();
+    if (local.isNotEmpty && File(local).existsSync()) {
+      return Image.file(
+        File(local),
+        fit: widget.fit,
+        cacheWidth: target,
+        filterQuality: FilterQuality.low,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => widget.placeholder ?? const SizedBox.shrink(),
+      );
+    }
+    final url = widget.url.trim();
+    if (url.isEmpty) return widget.placeholder ?? const SizedBox.shrink();
+    return Image.network(
+      url,
+      fit: widget.fit,
+      cacheWidth: target,
+      filterQuality: FilterQuality.low,
+      gaplessPlayback: true,
+      errorBuilder: (_, __, ___) => widget.placeholder ?? const SizedBox.shrink(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return VisibilityDetector(
+      key: _visibilityKey,
+      onVisibilityChanged: (info) {
+        final next = info.visibleFraction >= .08;
+        if (next == _visible) return;
+        _visible = next;
+        _syncAnimation();
+      },
+      child: TickerMode(
+        enabled: !widget.isAnimated ||
+            (widget.isActive && _visible && _hasLease),
+        child: _buildImage(),
+      ),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant ZenoraPickerImagePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive != widget.isActive ||
+        oldWidget.isAnimated != widget.isAnimated ||
+        oldWidget.url != widget.url ||
+        oldWidget.filePath != widget.filePath) {
+      _syncAnimation();
+    }
+  }
+
+  @override
+  void dispose() {
+    _manager.cancelImageAnimation(this);
+    if (_hasLease) _manager.releaseImageAnimation(this);
+    super.dispose();
+  }
+}
