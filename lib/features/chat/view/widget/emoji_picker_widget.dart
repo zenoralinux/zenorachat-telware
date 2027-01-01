@@ -140,9 +140,9 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
       child: Offstage(
         offstage: !widget.emojiShowing,
         child: SizedBox(
-        height: panelHeight,
-        child: Column(
-          children: [
+          height: panelHeight,
+          child: Column(
+            children: [
             Expanded(
               child: TabBarView(
                 controller: _tabController,
@@ -206,7 +206,7 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
                 ],
               ),
             ),
-          ],
+            ],
           ),
         ),
       ),
