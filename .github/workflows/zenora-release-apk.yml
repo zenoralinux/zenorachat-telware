@@ -17,6 +17,7 @@ on:
       - fix/zenora-reaction-preview-fixed-anchor-no-dividers-20261230
       - fix/zenora-reaction-pill-anchor-user-profile-20261231
       - fix/zenora-telegram-reaction-preview-directional-release-signing-20261231
+      - perf/zenora-chat-media-pagination-safearea-pins-20270102
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223
@@ -1802,6 +1803,13 @@ jobs:
           - Storage Usage measures managed media caches, supports selective clearing, Keep Media retention and a maximum cache size; upload-processing derivatives are counted but protected from automatic eviction.
           - Removed the inactive Save to Gallery, Streaming, Calls, Proxy and Delete All Cloud Drafts sections from Data & Storage.
           - Usage counters are app-level estimates; Android-wide totals, third-party traffic and WebRTC call media are not included.
+          - Chat history pagination is triggered only by actual user scrolling; around-message jumps, restored scroll positions and programmatic animations do not request more history automatically.
+          - The chat list keeps a bounded prefetch range during message highlights. Video chat bubbles use API dimensions and no longer initialize a native decoder just to inspect a static poster.
+          - Animated sticker Lottie and WebM playback is visibility-aware; off-screen WebM players are released, and sticker loading uses an empty reserved space rather than animated skeletons.
+          - Cached media previews and local photos decode at their displayed width and device pixel ratio.
+          - The chat body uses Android bottom safe insets so the composer and alternate bottom bars stay above system navigation controls.
+          - The pinned-message panel advances sequentially through all pins, wraps to the first, and preserves the next target by message ID across server refreshes.
+          - Added unit coverage for sequential pinned-message navigation and pin-list reorder/removal.
           - Artifact: Android arm64-v8a APK.
           - SHA-256 checksum is attached.
           - Telegram-style Reply now recognizes horizontal swipes across the full message row, including the empty area beside a bubble; only the bubble translates, while sender avatars stay fixed and LTR/RTL Back and vertical-scroll arbitration remain intact.
