@@ -350,26 +350,6 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     }
   }
 
-  Future<void> _downloadImageMedia() async {
-    if (_initializing || !_canAnimate) return;
-    _initializing = true;
-    try {
-      final path = await _ensureDownloadedMedia();
-      if (mounted && path != null) {
-        setState(() {
-          _downloadedPath = path;
-          _failed = false;
-        });
-        widget.onDownloaded?.call(path);
-      }
-    } catch (error) {
-      debugPrint('GIF image download failed: ' + error.toString());
-      if (mounted && _canAnimate) setState(() => _failed = true);
-    } finally {
-      _initializing = false;
-    }
-  }
-
   Future<void> _initialize() async {
     if (_initializing || !_canAnimate || !_isVideo) return;
     _initializing = true;
