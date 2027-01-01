@@ -11,6 +11,7 @@ class StickerMediaPreview extends StatelessWidget {
     required this.url,
     this.animated = false,
     this.isActive = true,
+    this.posterOnly = false,
     this.fit = BoxFit.contain,
     this.placeholderUrl,
     this.cacheKey,
@@ -20,6 +21,7 @@ class StickerMediaPreview extends StatelessWidget {
   final String url;
   final bool animated;
   final bool isActive;
+  final bool posterOnly;
   final BoxFit fit;
   final String? placeholderUrl;
   final String? cacheKey;
@@ -38,6 +40,7 @@ class StickerMediaPreview extends StatelessWidget {
         cacheKey: key,
         previewUrl: placeholderUrl,
         isActive: isActive,
+        playbackEnabled: !posterOnly,
         maxTexturePixels: maxPixelDimension,
         priority: 20,
         fit: fit,
@@ -53,6 +56,7 @@ class StickerMediaPreview extends StatelessWidget {
       cacheKey: key,
       isActive: isActive,
       isAnimated: isAnimatedImage,
+      playbackEnabled: !posterOnly,
       maxPixelDimension: maxPixelDimension,
       fit: fit,
       placeholder: StickerAlphaSkeleton(

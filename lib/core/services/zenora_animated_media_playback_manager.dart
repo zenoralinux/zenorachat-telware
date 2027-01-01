@@ -158,8 +158,8 @@ class _MediaLeasePool {
 
 class ZenoraAnimatedMediaPlaybackManager {
   ZenoraAnimatedMediaPlaybackManager({
-    int maxVideoDecoders = 2,
-    int maxImageAnimations = 4,
+    int maxVideoDecoders = 1,
+    int maxImageAnimations = 3,
   })  : _video = _MediaLeasePool(maxVideoDecoders),
         _images = _MediaLeasePool(maxImageAnimations);
 

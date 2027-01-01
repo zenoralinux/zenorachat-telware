@@ -216,6 +216,7 @@ on:
       - feat/zenora-native-message-forwarding-20261217
       - fix/zenora-room-permissions-avatar-popup-menus-20261229
       - feat/zenora-unified-media-picker-performance-20270101
+      - fix/zenora-gif-sticker-picker-crash-previews-20270101
     paths-ignore:
       - '.github/workflows/zenora-release-apk.yml'
   workflow_dispatch:
@@ -1541,6 +1542,7 @@ jobs:
           set -euo pipefail
           flutter analyze --no-fatal-warnings --no-fatal-infos \
             lib/core/services/zenora_animated_media_playback_manager.dart \
+            lib/core/services/zenora_media_poster_scheduler.dart \
             lib/features/chat/view/widget/zenora_picker_media_preview.dart \
             lib/features/chat/view/widget/sticker_media_preview.dart \
             lib/features/chat/view/widget/sticker_alpha_skeleton.dart \
@@ -1552,7 +1554,8 @@ jobs:
             lib/features/chat/view/widget/chat_messages_list.dart
           flutter test test/features/chat/zenora_animated_media_playback_manager_test.dart
           flutter test test/features/chat/zenora_media_download_scheduler_test.dart
-          echo "Picker-local low-resolution rendering, shared playback budgets, first-frame queue behavior and bounded sticker downloads verified."
+          flutter test test/features/chat/zenora_media_poster_scheduler_test.dart
+          echo "Picker-local low-resolution rendering, single native video decoder, serialized poster extraction, visibility-gated image loading and bounded sticker downloads verified."
 
       - name: Build release APK
         id: apk

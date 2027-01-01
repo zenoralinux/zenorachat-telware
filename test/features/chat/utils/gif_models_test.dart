@@ -11,6 +11,7 @@ void main() {
         'mime': 'video/mp4',
         'size_bytes': 12345,
         'stored_name': 'tenor-cat.mp4',
+        'thumbnail_url': '/uploads/thumbnails/tenor-cat.jpg',
         'download_url': 'https://example.test/api/media_download.php?path=tenor-cat.mp4',
         'width': 480,
         'height': 270,
@@ -22,6 +23,7 @@ void main() {
       expect(gif.mime, 'video/mp4');
       expect(gif.isVideo, isTrue);
       expect(gif.storedName, 'tenor-cat.mp4');
+      expect(gif.previewUrl, '/uploads/thumbnails/tenor-cat.jpg');
       expect(gif.downloadUrl, 'https://example.test/api/media_download.php?path=tenor-cat.mp4');
       expect(gif.width, 480);
       expect(gif.height, 270);

@@ -542,7 +542,8 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
                       child: StickerMediaPreview(
                         url: section.preview!.url,
                         animated: section.preview!.isAnimatedVideo,
-                        isActive: active && _mediaActive,
+                        isActive: _mediaActive,
+                        posterOnly: true,
                         placeholderUrl: section.preview!.previewUrl,
                         cacheKey: 'sticker-pack-icon:' + section.preview!.name,
                         maxPixelDimension: 96,
