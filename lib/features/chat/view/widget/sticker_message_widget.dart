@@ -41,6 +41,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
   bool _visible = false;
   bool _lottieAnimationActive = false;
   bool _lottieSlotPending = false;
+  final Key _visibilityKey = UniqueKey();
 
   String? _existingPath(String? path) {
     if (path == null || path.isEmpty) return null;
@@ -165,6 +166,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
   }
 
   Widget _buildDownloadControl() {
+    if (!_visible) return const SizedBox(width: 200, height: 200);
     return SizedBox(
       width: 200,
       height: 200,
@@ -310,9 +312,7 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
     final path = _existingPath(_filePath ?? widget.filePath);
 
     return VisibilityDetector(
-      key: ValueKey<String>(
-        'chat-sticker:${widget.stickerName}:${widget.url ?? ''}',
-      ),
+      key: _visibilityKey,
       onVisibilityChanged: _onVisibilityChanged,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(15),
