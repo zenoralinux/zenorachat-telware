@@ -4,10 +4,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:telware_cross_platform/core/theme/palette.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_header_widget.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_list_typing_indicator.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_glass_surface.dart';
 
 void main() {
   group('Chat header activity status', () {
     const typingColor = Color(0xFF3390EC);
+
+    testWidgets('chat title uses the compact glass capsule hierarchy',
+        (tester) async {
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: ChatHeaderWidget(
+                title: 'A conversation title',
+                subtitle: 'last seen recently',
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(ZenoraChatGlassSurface), findsOneWidget);
+      final title = tester.widget<Text>(find.text('A conversation title'));
+      final subtitle = tester.widget<Text>(find.text('last seen recently'));
+      expect(title.style?.fontSize, 16);
+      expect(subtitle.style?.fontSize, 12);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('typing uses the primary color and animated dots',
         (tester) async {
