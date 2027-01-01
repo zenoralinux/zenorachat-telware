@@ -113,6 +113,10 @@ class _LocalMediaPreviewTileState extends State<LocalMediaPreviewTile>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    MediaAnimationCoordinator.setAppActive(
+      lifecycleState == null || lifecycleState == AppLifecycleState.resumed,
+    );
   }
 
   @override
