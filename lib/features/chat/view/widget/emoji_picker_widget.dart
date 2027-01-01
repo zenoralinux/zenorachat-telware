@@ -269,13 +269,32 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
         _error = null;
       });
     }
+
+    // Paint a previous successful catalog first; the server refresh below is
+    // deliberately independent so an offline open never starts from an empty grid.
+    StickerCatalog? cached;
     try {
-      final catalog = await _repository.loadCatalog();
+      cached = await _repository.loadCachedCatalog();
+    } catch (_) {}
+    if (!mounted) return;
+    if (cached != null) {
+      setState(() {
+        _catalog = cached;
+        _preferences = cached!.preferences;
+        _loading = false;
+        _refreshSectionOrder();
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncActiveCollection());
+    }
+
+    try {
+      final catalog = await _repository.refreshCatalog();
       if (!mounted) return;
       setState(() {
         _catalog = catalog;
         _preferences = catalog.preferences;
         _loading = false;
+        _error = null;
         _refreshSectionOrder();
       });
       WidgetsBinding.instance.addPostFrameCallback((_) => _syncActiveCollection());
@@ -283,7 +302,8 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = error.toString();
+        // Keep a usable cached catalog; only show a load error on a cold miss.
+        _error = cached == null ? error.toString() : null;
       });
     }
   }
@@ -946,6 +966,31 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
     }
   }
 
+  List<GifItem> _mergeCachedRecent(
+    List<GifItem> cachedRecent,
+    List<GifItem> savedItems,
+  ) {
+    final savedById = <int, GifItem>{
+      for (final item in savedItems) item.uploadId: item,
+    };
+    final recent = <GifItem>[];
+    for (final cached in cachedRecent) {
+      final current = savedById[cached.uploadId];
+      if (current == null) continue;
+      recent.add(current.copyWith(
+        previewUrl: cached.previewUrl.isNotEmpty
+            ? cached.previewUrl
+            : current.previewUrl,
+        width: cached.width > 0 ? cached.width : current.width,
+        height: cached.height > 0 ? cached.height : current.height,
+        sizeBytes: cached.sizeBytes > 0 ? cached.sizeBytes : current.sizeBytes,
+        duration: cached.duration > 0 ? cached.duration : current.duration,
+        filePath: cached.filePath.isNotEmpty ? cached.filePath : current.filePath,
+      ));
+    }
+    return recent;
+  }
+
   Future<void> _loadSaved() async {
     if (!mounted) return;
     setState(() {
@@ -953,43 +998,43 @@ class _GifPickerPanelState extends State<_GifPickerPanel> {
       _refreshing = _saved.isNotEmpty || _recent.isNotEmpty;
       _error = null;
     });
+
+    List<GifItem>? cachedItems;
+    List<GifItem> cachedRecent = <GifItem>[];
     try {
-      final cachedRecent = await _readRecentCache();
-      final items = await _repository.loadSavedGifs();
-      final savedById = <int, GifItem>{
-        for (final item in items) item.uploadId: item,
-      };
-      final recent = <GifItem>[];
-      for (final cached in cachedRecent) {
-        final current = savedById[cached.uploadId];
-        if (current == null) continue;
-        recent.add(current.copyWith(
-          previewUrl: cached.previewUrl.isNotEmpty
-              ? cached.previewUrl
-              : current.previewUrl,
-          width: cached.width > 0 ? cached.width : current.width,
-          height: cached.height > 0 ? cached.height : current.height,
-          sizeBytes: cached.sizeBytes > 0 ? cached.sizeBytes : current.sizeBytes,
-          duration: cached.duration > 0 ? cached.duration : current.duration,
-          filePath: cached.filePath.isNotEmpty ? cached.filePath : current.filePath,
-        ));
+      cachedRecent = await _readRecentCache();
+      cachedItems = await _repository.loadCachedSavedGifs();
+      if (cachedItems != null && mounted) {
+        setState(() {
+          _saved = cachedItems!;
+          _recent = _mergeCachedRecent(cachedRecent, cachedItems!);
+          _loading = false;
+          _refreshing = true;
+          _error = null;
+        });
       }
+
+      // Refresh the account-scoped snapshot in the background while retaining
+      // the cached list if the device is offline or the request fails.
+      final items = await _repository.loadSavedGifs();
+      final recent = _mergeCachedRecent(cachedRecent, items);
       if (!mounted) return;
       setState(() {
         _saved = items;
         _recent = recent;
         _loading = false;
         _refreshing = false;
+        _error = null;
       });
       unawaited(_persistRecentCache());
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _error = cachedItems == null ? error.toString() : null;
         _loading = false;
         _refreshing = false;
       });
-      debugPrint('Saved GIF library load failed: ' + error.toString());
+      debugPrint('Saved GIF library refresh failed: ' + error.toString());
     }
   }
 
