@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - develop
+      - perf/zenora-chat-media-pagination-safearea-pins-20270102
       - feat/zenora-video-note-standalone-preview-camera-switch-20261220
       - fix/zenora-video-note-floating-composer-parity-20261220
       - fix/zenora-video-note-recording-gestures-20261220
@@ -165,6 +166,9 @@ jobs:
           flutter test test/core/services/zenora_auto_download_coordinator_test.dart
           flutter test test/features/chat/services/zenora_auto_download_scanner_test.dart
 
+      - name: Run pinned-message navigation regression tests
+        run: flutter test test/features/chat/pins/pinned_message_cycle_test.dart
+
       - name: Run channel message direction regression tests
         run: flutter test test/features/chat/utils/message_direction_test.dart
 
@@ -245,6 +249,8 @@ jobs:
         run: >-
           flutter analyze --no-fatal-warnings --no-fatal-infos
           lib/features/chat/utils/chat_utils.dart
+          lib/features/chat/utils/pinned_message_cycle.dart
+          test/features/chat/pins/pinned_message_cycle_test.dart
           lib/features/chat/view/widget/download_widget.dart
           lib/features/chat/view/widget/sticker_message_widget.dart
           lib/features/chat/view/widget/chat_messages_list.dart
