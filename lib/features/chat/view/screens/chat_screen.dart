@@ -45,6 +45,7 @@ import 'package:telware_cross_platform/features/chat/view/widget/chat_header_wid
 import 'package:telware_cross_platform/features/chat/view/widget/chat_messages_list.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_history_skeleton.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_history_presentation.dart';
+import 'package:telware_cross_platform/features/chat/utils/pinned_message_cycle.dart';
 import 'package:telware_cross_platform/features/chat/models/sticker_models.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_reaction_details_sheet.dart';
 import 'package:telware_cross_platform/features/chat/models/zenora_reaction_policy.dart';
@@ -111,7 +112,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   Timer? _groupReadStateTimer;
   Timer? _historyReadDebounceTimer;
   Timer? _scrollPositionSaveTimer;
-  Timer? _historyRetryTimer;
   bool _didRestoreScrollPosition = false;
   Timer? _typingStatusTimer;
   Timer? _typingStopTimer;
@@ -152,6 +152,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   List<MessageModel> get selectedMessages => _currentSelectedMessages();
   List<MessageModel> pinnedMessages = [];
   int indexInPinnedMessage = 0;
+  bool _pinnedJumpInProgress = false;
   ZenoraReactionPolicy _reactionPolicy = const ZenoraReactionPolicy(
     enabled: false,
     canUseAnyEmoji: false,
@@ -213,7 +214,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _isRoomPreview = widget.isRoomPreview;
     _messageController.text = widget.chatModel?.draft ?? "";
     _messageController.addListener(_onComposerChanged);
-    _scrollController.addListener(_scheduleAutoHistoryLoadCheck);
     _scrollController.addListener(_scheduleVisibleReadReceiptSync);
     _scrollController.addListener(_scheduleScrollPositionSave);
     _scrollController.addListener(_updateFloatingJumpControls);
@@ -292,7 +292,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           // Keep locally cached history usable during a network outage.
           _initialHistoryLoadFailed = !loaded && !hasCachedMessages;
         });
-        _scheduleAutoHistoryLoadCheck();
+
       }
     }
   }
@@ -406,7 +406,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       }
       if (!mounted || !_scrollController.hasClients) return;
       if (controller.hasMoreNewerHistory(roomId)) {
-        _scheduleAutoHistoryLoadCheck();
+
         return;
       }
       await _scrollController.animateTo(
@@ -422,7 +422,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       });
     } finally {
       _jumpToLatestInProgress = false;
-      if (mounted) _scheduleAutoHistoryLoadCheck();
+
     }
   }
 
@@ -967,13 +967,16 @@ class _ChatScreen extends ConsumerState<ChatScreen>
         const DeepCollectionEquality().equals(pinnedMessages, items)) {
       return;
     }
+    final previousIds = pinnedMessages.map((message) => message.id ?? '').toList(growable: false);
+    final nextIds = items.map((message) => message.id ?? '').toList(growable: false);
+    final nextIndex = PinnedMessageCycle.preserveIndex(
+      previousIds: previousIds,
+      nextIds: nextIds,
+      currentIndex: indexInPinnedMessage,
+    );
     setState(() {
       pinnedMessages = items;
-      if (pinnedMessages.isEmpty) {
-        indexInPinnedMessage = 0;
-      } else if (indexInPinnedMessage >= pinnedMessages.length) {
-        indexInPinnedMessage = pinnedMessages.length - 1;
-      }
+      indexInPinnedMessage = nextIndex;
     });
   }
 
@@ -1371,7 +1374,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       debugPrint('Zenora chat scroll restore deferred: $error');
     } finally {
       _didRestoreScrollPosition = true;
-      if (mounted) _scheduleAutoHistoryLoadCheck();
+
     }
   }
 
@@ -1398,6 +1401,13 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     } catch (error) {
       debugPrint('Zenora chat scroll position save deferred: $error');
     }
+  }
+
+  bool _handleChatUserScroll(UserScrollNotification notification) {
+    if (notification.direction != ScrollDirection.idle) {
+      _scheduleAutoHistoryLoadCheck();
+    }
+    return false;
   }
 
   void _scheduleAutoHistoryLoadCheck() {
@@ -1469,43 +1479,25 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (!mounted || _autoHistoryLoadInProgress) return;
     final roomId = chatModel.id ?? widget.chatId;
     if (roomId.isEmpty) return;
-
     final controller = ref.read(chattingControllerProvider);
     final cursorBefore = controller.newerHistoryCursor(roomId);
-    if (!controller.hasMoreNewerHistory(roomId) ||
-        cursorBefore == null ||
-        cursorBefore <= 0 ||
-        _blockedNewerHistoryCursor == cursorBefore.toString()) {
-      return;
-    }
-
+    if (!controller.hasMoreNewerHistory(roomId) || cursorBefore == null ||
+        cursorBefore <= 0 || _blockedNewerHistoryCursor == cursorBefore.toString()) return;
     _autoHistoryLoadInProgress = true;
-    var retryScheduled = false;
     try {
-      final loaded = await controller.loadNewerHistory(
-        chatId: roomId,
-        count: 60,
-      );
+      final loaded = await controller.loadNewerHistory(chatId: roomId, count: 60);
       if (!mounted) return;
       if (!loaded) {
-        retryScheduled = true;
-        _historyRetryTimer?.cancel();
-        _historyRetryTimer = Timer(const Duration(seconds: 2), () {
-          if (mounted) _scheduleAutoHistoryLoadCheck();
-        });
+        _blockedNewerHistoryCursor = cursorBefore.toString();
         return;
       }
-
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
       final cursorAfter = controller.newerHistoryCursor(roomId);
       _blockedNewerHistoryCursor =
-          cursorAfter == null || cursorAfter <= cursorBefore
-              ? cursorBefore.toString()
-              : null;
+          cursorAfter == null || cursorAfter <= cursorBefore ? cursorBefore.toString() : null;
     } finally {
       _autoHistoryLoadInProgress = false;
-      if (mounted && !retryScheduled) _scheduleAutoHistoryLoadCheck();
     }
   }
 
@@ -1513,45 +1505,25 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     if (!mounted || _autoHistoryLoadInProgress) return;
     final roomId = chatModel.id ?? widget.chatId;
     final cursor = chatModel.nextPage;
-    if (roomId.isEmpty ||
-        cursor == null ||
-        cursor.isEmpty ||
-        cursor == ChatModel.noMoreHistoryCursor ||
-        (!force && cursor == _blockedHistoryCursor)) {
-      return;
-    }
+    if (roomId.isEmpty || cursor == null || cursor.isEmpty ||
+        cursor == ChatModel.noMoreHistoryCursor || (!force && cursor == _blockedHistoryCursor)) return;
     _autoHistoryLoadInProgress = true;
-    var retryScheduled = false;
     try {
       final loaded = await ref.read(chattingControllerProvider).loadOldMsgs(
-            chatId: roomId,
-            pageMsgId: cursor,
-          );
+        chatId: roomId,
+        pageMsgId: cursor,
+      );
       if (!mounted) return;
       if (!loaded) {
-        // A live sync may still be completing or the network may be
-        // temporarily unavailable. Retry once the list is still near its edge.
-        retryScheduled = true;
-        _historyRetryTimer?.cancel();
-        _historyRetryTimer = Timer(const Duration(seconds: 2), () {
-          if (mounted) _scheduleAutoHistoryLoadCheck();
-        });
+        _blockedHistoryCursor = cursor;
         return;
       }
       await WidgetsBinding.instance.endOfFrame;
-      final latestChat = ref
-          .read(chatsViewModelProvider.notifier)
-          .getChatById(roomId);
-      if (latestChat?.nextPage == cursor) {
-        _blockedHistoryCursor = cursor;
-      } else {
-        _blockedHistoryCursor = null;
-      }
+      if (!mounted) return;
+      final latestChat = ref.read(chatsViewModelProvider.notifier).getChatById(roomId);
+      _blockedHistoryCursor = latestChat?.nextPage == cursor ? cursor : null;
     } finally {
       _autoHistoryLoadInProgress = false;
-      // Do not immediately spin on a failed request. The delayed retry above
-      // will check the edge again after the in-flight request releases.
-      if (mounted && !retryScheduled) _scheduleAutoHistoryLoadCheck();
     }
   }
 
@@ -1652,7 +1624,6 @@ class _ChatScreen extends ConsumerState<ChatScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     if (_isRoomPreview) {
-      if (state == AppLifecycleState.resumed) _scheduleAutoHistoryLoadCheck();
       return;
     }
     final roomId = widget.chatModel?.id ?? widget.chatId;
@@ -1664,7 +1635,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       _startGroupReadStatePolling(roomId);
       _startPinnedMessagesPolling(roomId);
       _startTypingStatusPolling(roomId);
-      _scheduleAutoHistoryLoadCheck();
+
       _scheduleVisibleReadReceiptSync();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
@@ -1709,7 +1680,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     _reactionNotificationHighlightTimer = null;
     _historyReadDebounceTimer?.cancel();
     _scrollPositionSaveTimer?.cancel();
-    _historyRetryTimer?.cancel();
+
     if (_isRoomPreview) {
       ref.read(chattingControllerProvider)
           .closePublicRoomPreview(widget.chatModel?.id ?? widget.chatId);
@@ -3143,7 +3114,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
       hasMessages: chatContent.isNotEmpty,
       hasError: _initialHistoryLoadFailed,
     );
-    _scheduleAutoHistoryLoadCheck();
+
     _scheduleVisibleReadReceiptSync();
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     final activeComposerPanelHeight =
@@ -3328,8 +3299,10 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                       ),
                   ],
                 ),
-          body: Column(
-            children: [
+          body: SafeArea(
+            top: false,
+            child: Column(
+              children: [
               const CallOverlay(),
               Expanded(
                 child: Stack(
@@ -3403,7 +3376,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                                         ),
                                                       ),
                                             )
-                                          : ChatMessagesList(
+                                          : NotificationListener<UserScrollNotification>(
+                                      onNotification: _handleChatUserScroll,
+                                      child: ChatMessagesList(
                                       key: _chatMessagesListKey,
                                       messages: messages,
                                       scrollController: _scrollController,
@@ -3439,6 +3414,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                       },
                                       highlightedMessageColor:
                                           _highlightedPinnedMessageAccentColor,
+                                      ),
                                     ),
                         ),
                         if (replyMessage != null)
@@ -3739,7 +3715,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 ),
               )
             ],
-          )),
+          ))),
       ),
     );
   }
@@ -4186,7 +4162,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => _jumpToPinnedMessage(pinnedMessage),
+              onTap: () => unawaited(_jumpToPinnedMessageAndAdvance(pinnedMessage.id ?? '')),
               child: Row(
                 children: [
                   Container(
@@ -4244,7 +4220,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                 ),
               );
               if (selectedId != null && mounted) {
-                await _jumpToPinnedMessageId(selectedId);
+                await _jumpToPinnedMessageAndAdvance(selectedId);
               }
             },
             child: Padding(
@@ -4375,10 +4351,22 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     return ZenoraAvatarAccent.forUserId(message.senderId);
   }
 
-  Future<void> _jumpToPinnedMessage(MessageModel message) async {
-    final id = message.id;
-    if (id == null || id.isEmpty) return;
-    await _jumpToPinnedMessageId(id);
+  Future<void> _jumpToPinnedMessageAndAdvance(String messageId) async {
+    if (_pinnedJumpInProgress || pinnedMessages.isEmpty || messageId.isEmpty) return;
+    _pinnedJumpInProgress = true;
+    try {
+      final jumped = await _jumpToPinnedMessageId(messageId);
+      if (!jumped || !mounted) return;
+      final ids = pinnedMessages.map((message) => message.id ?? '').toList(growable: false);
+      final nextIndex = PinnedMessageCycle.nextIndex(
+        messageIds: ids,
+        currentIndex: indexInPinnedMessage,
+        openedMessageId: messageId,
+      );
+      if (mounted) setState(() => indexInPinnedMessage = nextIndex);
+    } finally {
+      _pinnedJumpInProgress = false;
+    }
   }
 
   Future<bool> _jumpToPinnedMessageId(
