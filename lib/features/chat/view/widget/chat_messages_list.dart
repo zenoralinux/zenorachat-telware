@@ -109,12 +109,41 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
   final Set<String> _visibleAutoDownloadMessageIds = <String>{};
   Timer? _autoDownloadScanDebounce;
   String _visibilityRoomId = '';
+  List<MessageModel>? _indexedMessages;
+  int _indexedMessageCount = -1;
+  Map<String, int> _messageIndexById = <String, int>{};
+  Map<String, List<MessageModel>> _threadsByParent =
+      <String, List<MessageModel>>{};
+
+  void _ensureMessageIndexes() {
+    if (identical(_indexedMessages, widget.messages) &&
+        _indexedMessageCount == widget.messages.length) {
+      return;
+    }
+    final messageIndexById = <String, int>{};
+    final threadsByParent = <String, List<MessageModel>>{};
+    for (var index = 0; index < widget.messages.length; index++) {
+      final message = widget.messages[index];
+      final id = message.id;
+      if (id != null && id.isNotEmpty) messageIndexById[id] = index;
+      final parentId = message.parentMessage;
+      if (parentId != null && parentId.isNotEmpty) {
+        (threadsByParent[parentId] ??= <MessageModel>[]).add(message);
+      }
+    }
+    _indexedMessages = widget.messages;
+    _indexedMessageCount = widget.messages.length;
+    _messageIndexById = messageIndexById;
+    _threadsByParent = threadsByParent;
+  }
 
   @override
   void initState() {
     super.initState();
     _visibilityRoomId = (widget.chat?.id ?? widget.chatId ?? '').trim();
-    VisibilityDetectorController.instance.updateInterval = const Duration(milliseconds: 100);
+    // Visibility updates are intentionally batched; 100ms caused repeated
+    // chat-list rebuilds while fast-scrolling through media-heavy history.
+    VisibilityDetectorController.instance.updateInterval = const Duration(milliseconds: 250);
     ref.listenManual(userProvider, (previous, next) {
       if (previous?.id != next?.id) {
         if (mounted) setState(() {});
@@ -317,23 +346,11 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
 
   @override
   Widget build(BuildContext context) {
-    // Index message relationships once per build. The previous per-row
-    // indexWhere()/where() scans approached O(N^2) for long conversations.
-    final messageIndexById = <String, int>{};
-    final threadsByParent = <String, List<MessageModel>>{};
-    for (var messageIndex = 0;
-        messageIndex < widget.messages.length;
-        messageIndex++) {
-      final message = widget.messages[messageIndex];
-      final id = message.id;
-      if (id != null && id.isNotEmpty) {
-        messageIndexById[id] = messageIndex;
-      }
-      final parentId = message.parentMessage;
-      if (parentId != null && parentId.isNotEmpty) {
-        (threadsByParent[parentId] ??= <MessageModel>[]).add(message);
-      }
-    }
+    // Relationship indexes are rebuilt only when the message collection
+    // identity or size changes, not for visibility/selection repaint updates.
+    _ensureMessageIndexes();
+    final messageIndexById = _messageIndexById;
+    final threadsByParent = _threadsByParent;
 
     final contentLength = widget.chatContent.length;
     return ListView.builder(
@@ -343,7 +360,7 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
       // A focused pin jump asks ChatScreen to reveal a row inside an around_id
       // page. Temporarily building that bounded page keeps the existing
       // GlobalKey/Scrollable.ensureVisible path working with lazy rendering.
-      cacheExtent: widget.highlightedMessageId == null ? 900 : 12000,
+      cacheExtent: widget.highlightedMessageId == null ? 480 : 12000,
       itemCount: contentLength + 1,
       itemBuilder: (context, builderIndex) {
         // The original reversed SingleChildScrollView contained a normal
@@ -443,7 +460,10 @@ class _ChatMessagesListState extends ConsumerState<ChatMessagesList> {
           showInfo: widget.type != ChatType.private &&
               (widget.type != ChatType.group || isGroupStart),
           groupPosition: groupPosition,
-          bubbleRepaint: widget.scrollController,
+          // The bubble shader is resolved against viewport coordinates during
+          // paint. Do not attach every visible bubble to the ScrollController:
+          // that marked the full media-heavy bubble set dirty on each scroll.
+          bubbleRepaint: null,
           onOpenReplyPreview: widget.onOpenReplyPreview,
           nameColor: senderNameColor,
           highlights: widget.messageMatches[index] ?? const [MapEntry(0, 0)],
