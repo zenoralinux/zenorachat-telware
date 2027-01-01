@@ -17,6 +17,7 @@ on:
       - fix/zenora-reaction-preview-fixed-anchor-no-dividers-20261230
       - fix/zenora-reaction-pill-anchor-user-profile-20261231
       - fix/zenora-telegram-reaction-preview-directional-release-signing-20261231
+      - perf/zenora-media-lifecycle-offline-cache-20270101
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223
@@ -1734,7 +1735,13 @@ jobs:
           - Music selections are sent as Zenora music messages through the authenticated chunk-upload API; local audio discovery and search do not call the Web/API backend.
           - Files attachment tab opens Android's native file picker, retains up to 20 locally selected Recent files, and reuses the existing gallery for uncompressed photos. The unused Telegram storage shortcut is omitted.
 
-          - GIF Picker uses a true three-column Masonry layout with original media ratios, skeleton placeholders, automatic preview downloads and silent looping playback.
+          - GIF Picker retains its three-column Masonry layout and original media ratios, but renders static posters without downloading every original GIF; the full file is fetched only for an explicit media action.
+          - GIF and animated-sticker WebM playback share one process-wide decoder pool capped at two active players; off-screen previews release their controller and queued reservations.
+          - Sticker Picker and chat sticker animations are visibility-gated. Sticker files are not auto-downloaded until their message is actually visible, and off-screen Lottie animations stop.
+          - Sticker and saved-GIF catalogs are restored from account-partitioned local Hive snapshots first, then refreshed from the authenticated Zenora API; the last successful catalog remains usable during network outages.
+          - Static media previews use a bounded four-download queue, in-flight request deduplication and throttled LRU cache maintenance. Chat photo bubbles keep using server-sized previews even after the original is downloaded; full-resolution photos remain for Media Viewer.
+          - Added a shared animated-media playback-pool regression test covering decoder concurrency and cancelled waiters.
+          - Companion Web/API branch: perf/zenora-gif-preview-metadata-20270101. Deploy this additive API change to miladalizadw.ir/telegram to provide the saved-GIF thumbnail_url used by the poster-only picker; existing API response fields and message-send contracts remain unchanged.
           - GIF bubbles retain the standard media-message styling and use centered download/cancel/retry controls with inline silent looping playback after download.
           - Existing media upload and message behavior remains backward compatible. Sender-extracted music tags and artwork persistence require the companion API branch feat/zenora-music-client-metadata-artwork-20261222 to be deployed; without it, music messages still upload but the new sender-supplied tags and cover are not stored for receivers. Sticker packs and Save GIF from chat messages are retained.
           - Voice Trim keeps the existing composer gesture with inline trim preview and native Android AAC trimming; the original draft is preserved if trim preparation fails.
