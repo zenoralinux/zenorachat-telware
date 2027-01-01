@@ -43,7 +43,19 @@ class _StickerPickerViewState extends State<StickerPickerView> {
   }
 
   Future<void> _load() async {
+    // Render the last known catalog immediately, including while offline.
+    final cached = await _repository.loadCachedCatalog();
+    if (!mounted) return;
+    if (cached != null) {
+      setState(() {
+        _catalog = cached;
+        _preferences = cached.preferences;
+        _loading = false;
+        _error = null;
+      });
+    }
     try {
+      // Always revalidate in the background, even when a cached catalog exists.
       final catalog = await _repository.loadCatalog();
       if (!mounted) return;
       setState(() {
