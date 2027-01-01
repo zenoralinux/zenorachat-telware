@@ -2263,6 +2263,9 @@ class MessageTileWidget extends ConsumerWidget {
         );
       case MessageContentType.sticker:
         return StickerMessageWidget(
+          key: ValueKey<String>(
+            'zenora-sticker-$chatId-${messageModel.localId.isNotEmpty ? messageModel.localId : (messageModel.id ?? '')}',
+          ),
           onDownloadTap: onDownloadTap,
           filePath: messageModel.content?.toJson()["filePath"],
           url: messageModel.content?.toJson()["stickerUrl"],
