@@ -124,6 +124,10 @@ class ZenoraApiClient {
   String get sessionToken =>
       _cookies['PHPSESSID'] ?? _cookies['zenorachat_auth'] ?? '';
 
+  /// Loads the persisted PHP cookie before account-scoped caches are read.
+  /// This does not perform a network request or alter the active session.
+  Future<void> ensureSessionReady() => _ensureCookiesLoaded();
+
   bool get hasAuthenticatedCookie =>
       (_cookies['zenorachat_auth'] ?? '').isNotEmpty;
 
