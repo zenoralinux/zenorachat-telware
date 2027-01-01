@@ -172,6 +172,13 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
       unawaited(_releasePlayer(savePoster: false));
       unawaited(_restorePoster());
     }
+    final reactivated =
+        (!oldWidget.isActive && widget.isActive) ||
+        (!oldWidget.playbackEnabled && widget.playbackEnabled);
+    if (reactivated) {
+      _cancelRetry(resetAttempts: true);
+      _failed = false;
+    }
     if (sourceChanged ||
         oldWidget.isActive != widget.isActive ||
         oldWidget.playbackEnabled != widget.playbackEnabled) {

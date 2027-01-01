@@ -64,7 +64,6 @@ void main() {
     final controller = ScrollController();
     addTearDown(controller.dispose);
 
-    await tester.view.setDisplaySize(const Size(400, 760));
     await tester.pumpWidget(_GifGridHarness(controller: controller));
     await tester.pumpAndSettle();
 
