@@ -14,19 +14,9 @@ class GifRepository {
   GifRepository({ZenoraApiClient? client})
       : _client = client ?? ZenoraApiClient.instance;
 
-  static const String _cacheBoxName = 'zenora-media-library-cache';
+  static const String _cacheBoxName = 'zenora-saved-gif-cache';
 
-  static String _stableHash(String value) {
-    var hash = 0x811c9dc5;
-    for (final unit in value.codeUnits) {
-      hash ^= unit;
-      hash = (hash * 0x01000193) & 0xFFFFFFFF;
-    }
-    return hash.toRadixString(16).padLeft(8, '0');
-  }
-
-  String get _cacheKey =>
-      'saved-gifs:${_stableHash(_client.sessionToken.trim().isEmpty ? 'guest' : _client.sessionToken.trim())}';
+  Future<String> get _cacheKey async => 'saved-gifs:${await _client.localCacheIdentity}';
 
   Future<Box<String>> _cacheBox() async {
     if (!Hive.isBoxOpen(_cacheBoxName)) {
@@ -64,7 +54,8 @@ class GifRepository {
   Future<List<GifItem>?> loadCachedSavedGifs() async {
     try {
       final box = await _cacheBox();
-      final encoded = box.get(_cacheKey);
+      final key = await _cacheKey;
+      final encoded = box.get(key);
       if (encoded == null || encoded.isEmpty) return null;
       final decoded = jsonDecode(encoded);
       if (decoded is! List) return null;
@@ -83,7 +74,8 @@ class GifRepository {
     final items = _parseSavedItems(raw);
     try {
       final box = await _cacheBox();
-      await box.put(_cacheKey, jsonEncode(raw));
+      final key = await _cacheKey;
+      await box.put(key, jsonEncode(raw));
     } catch (_) {
       // Local storage is an enhancement; it must not block the online library.
     }
@@ -131,7 +123,8 @@ class GifRepository {
     // Force a fresh server snapshot on the next library open.
     try {
       final box = await _cacheBox();
-      await box.delete(_cacheKey);
+      final key = await _cacheKey;
+      await box.delete(key);
     } catch (_) {}
   }
 
@@ -141,7 +134,8 @@ class GifRepository {
     // cannot resurrect the item the user just removed.
     try {
       final box = await _cacheBox();
-      final encoded = box.get(_cacheKey);
+      final key = await _cacheKey;
+      final encoded = box.get(key);
       if (encoded == null || encoded.isEmpty) return;
       final decoded = jsonDecode(encoded);
       if (decoded is! List) return;
@@ -151,7 +145,7 @@ class GifRepository {
         final id = rawId is num ? rawId.toInt() : int.tryParse(rawId.toString()) ?? 0;
         return id != uploadId;
       }).toList(growable: false);
-      await box.put(_cacheKey, jsonEncode(remaining));
+      await box.put(key, jsonEncode(remaining));
     } catch (_) {}
   }
 }
