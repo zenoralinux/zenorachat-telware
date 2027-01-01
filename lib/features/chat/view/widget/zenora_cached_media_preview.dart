@@ -201,6 +201,8 @@ class ZenoraCachedMediaPreview extends StatefulWidget {
     this.placeholder,
     this.errorPlaceholder,
     this.fallbackToNetwork = true,
+    this.cacheWidth,
+    this.cacheHeight,
   });
 
   final String url;
@@ -211,6 +213,8 @@ class ZenoraCachedMediaPreview extends StatefulWidget {
   final Widget? placeholder;
   final Widget? errorPlaceholder;
   final bool fallbackToNetwork;
+  final int? cacheWidth;
+  final int? cacheHeight;
 
   @override
   State<ZenoraCachedMediaPreview> createState() =>
@@ -269,6 +273,8 @@ class _ZenoraCachedMediaPreviewState extends State<ZenoraCachedMediaPreview> {
             fit: widget.fit,
             gaplessPlayback: true,
             filterQuality: FilterQuality.medium,
+            cacheWidth: widget.cacheWidth,
+            cacheHeight: widget.cacheHeight,
             errorBuilder: (_, __, ___) => _errorPlaceholder(),
           );
         }
@@ -289,6 +295,8 @@ class _ZenoraCachedMediaPreviewState extends State<ZenoraCachedMediaPreview> {
                 fit: widget.fit,
                 gaplessPlayback: true,
                 filterQuality: FilterQuality.medium,
+                cacheWidth: widget.cacheWidth,
+                cacheHeight: widget.cacheHeight,
                 errorBuilder: (_, __, ___) => _errorPlaceholder(),
               );
       },
