@@ -506,7 +506,7 @@ class _StickerPickerViewState extends State<StickerPickerView> {
                   Expanded(
                     child: ListView.separated(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      itemCount: catalog.packs.length,
+                      itemCount: catalog.packs.where((pack) => pack.sendableStickers.isNotEmpty).length,
                       separatorBuilder: (_, __) => Divider(
                         height: 1,
                         color: ZenoraThemeColors.of(sheetContext)
@@ -514,7 +514,7 @@ class _StickerPickerViewState extends State<StickerPickerView> {
                             .withOpacity(.10),
                       ),
                       itemBuilder: (context, index) {
-                        final pack = catalog.packs[index];
+                        final pack = catalog.packs.where((pack) => pack.sendableStickers.isNotEmpty).elementAt(index);
                         final isAdded = enabled.contains(pack.slug);
                         final preview = pack.previewSticker;
                         final saving = _saving;
@@ -564,7 +564,11 @@ class _StickerPickerViewState extends State<StickerPickerView> {
                               : IconButton(
                                   tooltip: isAdded ? 'Remove Pack' : 'Add Pack',
                                   onPressed: () async {
-                                    await _togglePack(pack);
+                                    final pending = _togglePack(pack);
+                                    if (sheetContext.mounted) {
+                                      setSheetState(() {});
+                                    }
+                                    await pending;
                                     if (sheetContext.mounted) {
                                       setSheetState(() {});
                                     }
