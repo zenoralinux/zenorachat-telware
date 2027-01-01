@@ -8,13 +8,13 @@ class StickerMediaPreview extends StatelessWidget {
   const StickerMediaPreview({
     super.key,
     required this.url,
-    required this.animated,
-    required this.isActive,
+    this.animated = false,
+    this.isActive = true,
     this.posterOnly = false,
     this.fit = BoxFit.contain,
     this.placeholderUrl,
     this.cacheKey,
-    this.maxPixelDimension = 176,
+    this.maxPixelDimension = 192,
   });
 
   final String url;
