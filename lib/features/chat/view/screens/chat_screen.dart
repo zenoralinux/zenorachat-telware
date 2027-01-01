@@ -3188,16 +3188,16 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                       tooltip: 'Back',
                       foregroundColor: ZenoraThemeColors.of(context).composerText,
                       onPressed: () {
-                      if (isShowAsList) {
-                        setState(() {
-                          isShowAsList = false;
-                        });
-                      } else if (isSearching) {
-                        _closeChatSearch();
-                      } else {
-                        context.pop();
-                      }
-                    },
+                        if (isShowAsList) {
+                          setState(() {
+                            isShowAsList = false;
+                          });
+                        } else if (isSearching) {
+                          _closeChatSearch();
+                        } else {
+                          context.pop();
+                        }
+                      },
                     ),
                   ),
                   title: !isSearching
