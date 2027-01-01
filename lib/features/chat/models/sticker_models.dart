@@ -29,6 +29,9 @@ class StickerItem {
   final String displayName;
   final String url;
   final String previewUrl;
+  final String mime;
+  final int width;
+  final int height;
   final String packSlug;
   final String packTitle;
 
@@ -37,6 +40,9 @@ class StickerItem {
     required this.displayName,
     required this.url,
     this.previewUrl = '',
+    this.mime = '',
+    this.width = 0,
+    this.height = 0,
     required this.packSlug,
     required this.packTitle,
   });
@@ -47,13 +53,17 @@ class StickerItem {
       displayName: (map['display_name'] ?? '').toString().trim(),
       url: (map['url'] ?? '').toString().trim(),
       previewUrl: (map['preview_url'] ?? '').toString().trim(),
+      mime: (map['mime'] ?? '').toString().trim().toLowerCase(),
+      width: _stickerInt(map['width']),
+      height: _stickerInt(map['height']),
       packSlug: (map['pack_slug'] ?? '').toString().trim(),
       packTitle: (map['pack_title'] ?? '').toString().trim(),
     );
   }
 
   bool get isSendable => isSendableZenoraStickerToken(name);
-  bool get isAnimatedVideo => name.toLowerCase().endsWith('.webm');
+  bool get isAnimatedVideo =>
+      mime == 'video/webm' || name.toLowerCase().endsWith('.webm');
 }
 
 class StickerPack {
@@ -201,4 +211,9 @@ class StickerCatalog {
         .where((pack) => enabled.contains(pack.slug) && pack.sendableStickers.isNotEmpty)
         .toList(growable: false);
   }
+}
+
+int _stickerInt(dynamic value) {
+  if (value is num) return value.toInt();
+  return int.tryParse((value ?? '').toString().trim()) ?? 0;
 }

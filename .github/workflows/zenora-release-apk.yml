@@ -17,6 +17,8 @@ on:
       - fix/zenora-reaction-preview-fixed-anchor-no-dividers-20261230
       - fix/zenora-reaction-pill-anchor-user-profile-20261231
       - fix/zenora-telegram-reaction-preview-directional-release-signing-20261231
+      - feat/zenora-media-picker-rebuild-local-previews-20270101
+      - fix/zenora-picker-saved-offline-cache-20270102
       - feat/zenora-in-chat-search-api-integration-20261223
       - fix/zenora-search-presence-room-preview-20261223
       - fix/zenora-voice-video-note-reply-20261223
@@ -1058,7 +1060,7 @@ jobs:
           echo "Covered by the full Flutter CI suite: test/features/chat/widgets/channel_comments_and_bubble_layout_test.dart"
           echo "Native comments UI, authenticated avatars and short-bubble layout verified."
 
-      - name: Verify Telegram-style GIF download lifecycle and picker
+      - name: Verify Telegram-style GIF download lifecycle and local picker previews
         shell: bash
         run: |
           set -euo pipefail
@@ -1079,28 +1081,32 @@ jobs:
           grep -Fq 'autoDownload: messageModel.id == null' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'messageModel.localId.isNotEmpty ? messageModel.localId' lib/features/chat/view/widget/message_tile_widget.dart
           grep -Fq 'Future<bool> _sendSavedGifMessage(GifItem gif)' lib/features/chat/view/screens/thread_screen.dart
-          grep -Fq 'onTap: () {}' lib/features/chat/view/widget/gif_message_widget.dart
+          grep -Fq "onTap: () {}" lib/features/chat/view/widget/gif_message_widget.dart
           grep -Fq "final operationKey = '\$normalizedChatId:\$uploadId';" lib/features/chat/view_model/chatting_controller.dart
-          grep -Fq 'autoDownload: true' lib/features/chat/view/widget/emoji_picker_widget.dart
-          grep -Fq 'SliverMasonryGrid.count' lib/features/chat/view/widget/emoji_picker_widget.dart
-          grep -Fq 'crossAxisCount: 3' lib/features/chat/view/widget/emoji_picker_widget.dart
-          grep -Fq 'Skeletonizer' lib/features/chat/view/widget/emoji_picker_widget.dart
-          grep -Fq 'onDownloaded:' lib/features/chat/view/widget/emoji_picker_widget.dart
+          grep -Fq 'SliverMasonryGrid.count' lib/features/chat/media_picker/presentation/gif_picker/gif_picker_view.dart
+          grep -Fq 'crossAxisCount: 3' lib/features/chat/media_picker/presentation/gif_picker/gif_picker_view.dart
+          grep -Fq "query: ''" lib/features/chat/media_picker/presentation/gif_picker/gif_picker_view.dart
+          grep -Fq 'gif_recent_v2.json' lib/features/chat/media_picker/presentation/gif_picker/gif_picker_view.dart
+          grep -Fq 'LocalMediaPreviewTile' lib/features/chat/media_picker/presentation/gif_picker/gif_picker_view.dart
+          grep -Fq 'LocalMediaPreviewTile' lib/features/chat/media_picker/presentation/sticker_picker/sticker_picker_view.dart
+          grep -Fq 'MediaPreviewCache.instance.resolve' lib/features/chat/media_picker/local_media_preview_tile.dart
+          grep -Fq 'VideoThumbnail.thumbnailFile' lib/features/chat/media_picker/media_preview_cache.dart
+          grep -Fq 'img.decodeImage(bytes)' lib/features/chat/media_picker/media_preview_cache.dart
+          grep -Fq 'maxActiveAnimations = 2' lib/features/chat/media_picker/local_media_preview_tile.dart
+          grep -Fq 'VisibilityDetector' lib/features/chat/media_picker/local_media_preview_tile.dart
+          ! grep -Fq 'previewUrl' lib/features/chat/media_picker/presentation/gif_picker/gif_picker_view.dart
+          ! grep -Fq 'Skeletonizer' lib/features/chat/media_picker/presentation/gif_picker/gif_picker_view.dart
+          ! grep -Fq 'Skeletonizer' lib/features/chat/media_picker/presentation/sticker_picker/sticker_picker_view.dart
+          ! grep -Fq 'StickerAlphaSkeleton' lib/features/chat/media_picker/presentation/sticker_picker/sticker_picker_view.dart
+          if grep -Fq 'TextField(' lib/features/chat/media_picker/presentation/gif_picker/gif_picker_view.dart; then
+            echo "The GIF picker must not expose a search field." >&2
+            exit 1
+          fi
           grep -Fq 'addSentMessage(' lib/features/chat/view_model/chatting_controller.dart
           grep -Fq 'notifier.updateMsgId(' lib/features/chat/view_model/chatting_controller.dart
-          grep -Fq 'zenora-gif-recent.json' lib/features/chat/view/widget/emoji_picker_widget.dart
-          if grep -Fq 'Search GIFs' lib/features/chat/view/widget/emoji_picker_widget.dart; then
-            echo "The GIF picker must not expose search UI." >&2
-            exit 1
-          fi
-          if grep -Fq '_repository.searchGifs' lib/features/chat/view/widget/emoji_picker_widget.dart; then
-            echo "The GIF picker must not initiate search requests." >&2
-            exit 1
-          fi
-          echo "Covered by the full Flutter CI suite: test/features/chat/utils/sticker_models_test.dart"
-          echo "Covered by the full Flutter CI suite: test/features/chat/utils/gif_models_test.dart"
+          echo "Sticker and GIF pickers generate local posters from original media and gate animation to two visible tiles."
           flutter test test/features/chat/utils/gif_content_test.dart
-          echo "Masonry GIF picker, skeleton loading, auto-downloaded previews, optimistic pending send and manual bubble downloads verified."
+          flutter test test/features/chat/media_picker/media_animation_coordinator_test.dart
 
       - name: Verify Telegram-style voice trim and upload lifecycle
         shell: bash
@@ -1695,6 +1701,7 @@ jobs:
           - Web message actions are connected to native services: Save to Saved Messages, Gallery export, public Downloads export for documents, Music export, Save GIF, sticker favorites, sender profile, private chat, message selection and group readers.
           - Documents can be saved to the public Downloads/ZenoraChat folder through Android MediaStore after the existing authenticated Zenora download; an existing document cache or in-flight transfer is reused.
           - The composer icon follows the selected Emoji, GIF or Sticker tab and switches to the keyboard glyph while a panel is open, using the active Zenora theme palette.
+          - The rebuilt GIF and Sticker pickers generate their preview posters locally from original media, use an account-scoped device cache, and limit simultaneous visible animations to two; GIF feed pagination uses the existing Tenor cursor API.
           - Emoji, GIF and Sticker panels replace the IME in a keyboard-sized slot. The chat surface keeps one bottom obstruction owner during both handoff directions to avoid composer/page jumps.
           - Attachment captions use an explicit multiline keyboard action, preserve the Send button while the keyboard opens and prevent duplicate selection submission; the legacy full-screen caption editor now grows to multiple lines and follows keyboard insets.
           - System announcements expose only their permitted Delete action; group Read by remains available even before the first reader count arrives.
