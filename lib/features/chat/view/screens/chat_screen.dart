@@ -42,6 +42,8 @@ import 'package:telware_cross_platform/features/chat/view/widget/bottom_input_ba
 import 'package:telware_cross_platform/features/chat/view/widget/call_overlay_widget.dart';
 import 'package:telware_cross_platform/features/user/view/widget/avatar_generator.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_header_widget.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_glass_surface.dart';
+import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_visual_tokens.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/chat_messages_list.dart';
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_chat_history_skeleton.dart';
 import 'package:telware_cross_platform/features/chat/utils/chat_history_presentation.dart';
@@ -3174,9 +3176,18 @@ class _ChatScreen extends ConsumerState<ChatScreen>
           resizeToAvoidBottomInset: false,
           appBar: !_messageSelection.isActive
               ? AppBar(
-                  leading: IconButton(
-                    icon: Icon(Icons.arrow_back),
-                    onPressed: () {
+                  backgroundColor: Colors.transparent,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  toolbarHeight: 64,
+                  leading: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 4),
+                    child: ZenoraChatGlassIconButton(
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: 'Back',
+                      foregroundColor: ZenoraThemeColors.of(context).composerText,
+                      onPressed: () {
                       if (isShowAsList) {
                         setState(() {
                           isShowAsList = false;
@@ -3187,6 +3198,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                         context.pop();
                       }
                     },
+                    ),
                   ),
                   title: !isSearching
                       ? GestureDetector(
@@ -3264,22 +3276,28 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                         ),
                   actions: [
                     if (isSearching)
-                      IconButton(
-                        tooltip: 'Search filters',
-                        icon: Icon(
-                          _hasActiveChatSearchFilters
-                              ? Icons.filter_alt
-                              : Icons.tune,
-                          color: _hasActiveChatSearchFilters
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 4),
+                        child: ZenoraChatGlassIconButton(
+                          tooltip: 'Search filters',
+                          icon: _hasActiveChatSearchFilters
+                              ? Icons.filter_alt_rounded
+                              : Icons.tune_rounded,
+                          foregroundColor: _hasActiveChatSearchFilters
                               ? Theme.of(context).colorScheme.primary
                               : ZenoraThemeColors.of(context).composerText,
+                          onPressed: _openChatSearchFilters,
                         ),
-                        onPressed: _openChatSearchFilters,
                       )
                     else if (!_isRoomPreview)
-                      IconButton(
-                        icon: Icon(Icons.more_vert),
-                        onPressed: _showMoreSettings,
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 4),
+                        child: ZenoraChatGlassIconButton(
+                          tooltip: 'More options',
+                          icon: Icons.more_vert_rounded,
+                          foregroundColor: ZenoraThemeColors.of(context).composerText,
+                          onPressed: _showMoreSettings,
+                        ),
                       ),
                   ],
                 )
@@ -3342,6 +3360,53 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                         decoration: BoxDecoration(
                           gradient: ZenoraThemeColors.of(context)
                               .chatWallpaperGradient,
+                        ),
+                      ),
+                    ),
+                    // Static ambient light stays behind the list. It is a
+                    // single paint-only decoration, not a per-row blur or
+                    // animated effect, so media-heavy scrolling remains cheap.
+                    Positioned(
+                      top: -104,
+                      left: -112,
+                      width: 360,
+                      height: 300,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(
+                              center: Alignment.topLeft,
+                              radius: 1.0,
+                              colors: [
+                                Theme.of(context).colorScheme.primary.withOpacity(
+                                  Theme.of(context).brightness == Brightness.dark ? .13 : .07,
+                                ),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: -132,
+                      bottom: -116,
+                      width: 380,
+                      height: 300,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(
+                              center: Alignment.bottomRight,
+                              radius: 1.0,
+                              colors: [
+                                Theme.of(context).colorScheme.secondary.withOpacity(
+                                  Theme.of(context).brightness == Brightness.dark ? .10 : .055,
+                                ),
+                                Colors.transparent,
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
