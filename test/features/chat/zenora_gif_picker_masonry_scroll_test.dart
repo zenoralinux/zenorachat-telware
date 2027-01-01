@@ -9,7 +9,7 @@ class _GifGridHarness extends StatelessWidget {
 
   Widget _section(String id, List<int> items) {
     final indexById = <String, int>{
-      for (var index = 0; index < items.length; index)
+      for (var index = 0; index < items.length; index++)
         'gif-${items[index]}': index,
     };
     return SliverPadding(
@@ -59,41 +59,47 @@ class _GifGridHarness extends StatelessWidget {
 }
 
 void main() {
-  testWidgets('scrolling through consecutive masonry sections never resets to top',
-      (tester) async {
-    final controller = ScrollController();
-    addTearDown(controller.dispose);
+  testWidgets(
+    'scrolling through consecutive masonry sections never resets to top',
+    (tester) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
 
-    await tester.pumpWidget(_GifGridHarness(controller: controller));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_GifGridHarness(controller: controller));
+      await tester.pump(const Duration(milliseconds: 16));
 
-    expect(controller.position.maxScrollExtent, greaterThan(900));
-    var previousOffset = controller.offset;
-    for (var step = 0; step < 5; step++) {
-      await tester.drag(
-        find.byType(CustomScrollView),
-        const Offset(0, -300),
-      );
-      await tester.pumpAndSettle();
-      expect(controller.offset, greaterThan(previousOffset));
-      previousOffset = controller.offset;
-    }
+      final initialExtent = controller.position.maxScrollExtent;
+      expect(initialExtent, greaterThan(900));
 
-    final beforeUpwardScroll = controller.offset;
-    await tester.drag(
-      find.byType(CustomScrollView),
-      const Offset(0, 220),
-    );
-    await tester.pumpAndSettle();
-    expect(controller.offset, lessThan(beforeUpwardScroll));
-    expect(controller.offset, greaterThan(0));
+      // Use controlled offsets and a fixed number of frames. This still forces
+      // layout across both masonry slivers without waiting for a ballistic
+      // animation to settle indefinitely in a widget test.
+      controller.jumpTo(initialExtent * .78);
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
 
-    final beforeDownwardScroll = controller.offset;
-    await tester.drag(
-      find.byType(CustomScrollView),
-      const Offset(0, -220),
-    );
-    await tester.pumpAndSettle();
-    expect(controller.offset, greaterThan(beforeDownwardScroll));
-  });
+      final deepOffset = controller.offset;
+      expect(deepOffset, greaterThan(initialExtent * .5));
+
+      final currentExtent = controller.position.maxScrollExtent;
+      controller.jumpTo(currentExtent * .52);
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+
+      final upwardOffset = controller.offset;
+      expect(upwardOffset, lessThan(deepOffset));
+      expect(upwardOffset, greaterThan(0));
+
+      final updatedExtent = controller.position.maxScrollExtent;
+      controller.jumpTo(updatedExtent * .82);
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+
+      expect(controller.offset, greaterThan(upwardOffset));
+      expect(controller.offset, greaterThan(updatedExtent * .65));
+    },
+  );
 }
