@@ -378,15 +378,15 @@ class _StickerPickerViewState extends State<StickerPickerView> {
   Widget _buildCollectionStrip(List<_StickerCollection> collections) {
     final colors = ZenoraThemeColors.of(context);
     return SizedBox(
-      height: 54,
+      height: 56,
       child: Row(
         children: [
           Expanded(
             child: ListView.separated(
-              padding: const EdgeInsetsDirectional.fromSTEB(8, 5, 6, 5),
+              padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 8, 6),
               scrollDirection: Axis.horizontal,
               itemCount: collections.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 5),
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final item = collections[index];
                 final selected = item.id == _activeCollection;
@@ -433,7 +433,7 @@ class _StickerPickerViewState extends State<StickerPickerView> {
             ),
           ),
           Padding(
-            padding: const EdgeInsetsDirectional.only(end: 7),
+            padding: const EdgeInsetsDirectional.only(end: 8),
             child: Tooltip(
               message: 'Manage Sticker Packs',
               child: Material(
@@ -680,7 +680,13 @@ class _StickerPickerViewState extends State<StickerPickerView> {
   Widget build(BuildContext context) {
     final colors = ZenoraThemeColors.of(context);
     final collections = _collections();
-    final active = _active;
+    _StickerCollection? active;
+    for (final collection in collections) {
+      if (collection.id == _activeCollection) {
+        active = collection;
+        break;
+      }
+    }
     return ColoredBox(
       color: colors.composerSurface,
       child: Column(
@@ -693,7 +699,7 @@ class _StickerPickerViewState extends State<StickerPickerView> {
                   'Stickers',
                   style: TextStyle(
                     color: colors.composerSecondaryText,
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
