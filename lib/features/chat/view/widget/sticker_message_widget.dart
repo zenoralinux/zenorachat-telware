@@ -112,6 +112,10 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
       _stickerCompositionReady = false;
       if (_filePath == null && widget.url?.isNotEmpty == true) {
         _scheduleAutomaticDownload();
+      } else if (_visible) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_activateLottieAnimation());
+        });
       }
     }
   }
@@ -295,7 +299,9 @@ class _StickerMessageWidgetState extends State<StickerMessageWidget>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _deactivateLottieAnimation();
+    MediaAnimationCoordinator.cancel(this);
+    if (_lottieAnimationActive) MediaAnimationCoordinator.release(this);
+    _lottieAnimationActive = false;
     super.dispose();
   }
 
