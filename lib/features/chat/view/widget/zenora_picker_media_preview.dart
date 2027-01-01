@@ -405,6 +405,9 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
           await _disposeFvpPlayer(next, savePoster: false);
           return;
         }
+        if (result < 0) {
+          throw StateError('Picker video could not be prepared.');
+        }
 
         final textureSizeFuture = next.textureSize;
         _nativeOperationPending = true;
@@ -422,7 +425,7 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
           await _disposeFvpPlayer(next, savePoster: false);
           return;
         }
-        if (result < 0 || sourceSize == null ||
+        if (sourceSize == null ||
             sourceSize.width <= 0 || sourceSize.height <= 0) {
           throw StateError('Picker video could not be prepared.');
         }
@@ -471,6 +474,11 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
       if (mounted && generation == _generation) setState(() => _failed = true);
       if (next != null) {
         await _disposeFvpPlayer(next, savePoster: false);
+        if (_canShowPoster &&
+            (widget.previewUrl ?? '').trim().isEmpty &&
+            !_hasProtectedDownloadUrl) {
+          unawaited(_ensurePoster());
+        }
       } else {
         _releaseAfterStart = true;
       }
@@ -866,6 +874,7 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
     }
     if (_hasLease || _requesting) return;
     _requesting = true;
+    if (mounted) setState(() {});
     unawaited(_manager.acquireImageAnimation(
       this,
       priority: 20,
