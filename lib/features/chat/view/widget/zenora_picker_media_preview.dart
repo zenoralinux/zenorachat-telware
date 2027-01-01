@@ -647,6 +647,9 @@ class _ZenoraPickerImagePreviewState extends State<ZenoraPickerImagePreview> {
     }));
   }
 
+  Widget _placeholder() =>
+      widget.placeholder ?? const SizedBox.shrink();
+
   Widget _buildImage() {
     if (!widget.isActive) {
       final local = (widget.filePath ?? '').trim();

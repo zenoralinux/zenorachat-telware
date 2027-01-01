@@ -674,7 +674,7 @@ class _StickerPickerPanelState extends State<_StickerPickerPanel> {
             child: Row(
               children: [
                 Expanded(
-                  child: ListView(
+                  child: ListView.builder(
                     controller: _selectorScrollController,
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
