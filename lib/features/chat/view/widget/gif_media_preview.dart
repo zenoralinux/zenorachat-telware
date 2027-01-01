@@ -13,49 +13,8 @@ import 'package:telware_cross_platform/features/chat/view/widget/zenora_cached_m
 import 'package:telware_cross_platform/features/chat/view/widget/zenora_telegram_media_action.dart';
 import 'package:telware_cross_platform/features/chat/utils/zenora_media_preview_policy.dart';
 import 'package:video_player/video_player.dart';
+import 'package:telware_cross_platform/features/chat/media_picker/local_media_preview_tile.dart';
 import 'package:skeletonizer/skeletonizer.dart';
-
-/// Bounds concurrent decoders so long conversations cannot exhaust Android codecs.
-class _GifVideoPlaybackPool {
-  static const int _maxActive = 3;
-  static final Set<Object> _active = <Object>{};
-  static final List<_GifVideoPlaybackWaiter> _waiting =
-      <_GifVideoPlaybackWaiter>[];
-
-  static Future<bool> acquire(Object owner) {
-    if (_active.contains(owner)) return Future<bool>.value(true);
-    if (_active.length < _maxActive) {
-      _active.add(owner);
-      return Future<bool>.value(true);
-    }
-    final completer = Completer<bool>();
-    _waiting.add(_GifVideoPlaybackWaiter(owner, completer));
-    return completer.future;
-  }
-
-  static void cancel(Object owner) {
-    final index = _waiting.indexWhere((item) => identical(item.owner, owner));
-    if (index < 0) return;
-    final waiter = _waiting.removeAt(index);
-    if (!waiter.completer.isCompleted) waiter.completer.complete(false);
-  }
-
-  static void release(Object owner) {
-    if (!_active.remove(owner)) return;
-    while (_active.length < _maxActive && _waiting.isNotEmpty) {
-      final waiter = _waiting.removeAt(0);
-      if (waiter.completer.isCompleted) continue;
-      _active.add(waiter.owner);
-      waiter.completer.complete(true);
-    }
-  }
-}
-
-class _GifVideoPlaybackWaiter {
-  const _GifVideoPlaybackWaiter(this.owner, this.completer);
-  final Object owner;
-  final Completer<bool> completer;
-}
 
 /// Silent, looping GIF/video renderer with protected downloads and disk caching.
 class GifMediaPreview extends StatefulWidget {
@@ -300,17 +259,9 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   }
 
   void _syncPlayback() {
-    if (!_isVideo) {
-      if ((widget.autoDownload || widget.enableTapToPause) &&
-          _canAnimate &&
-          _downloadSource.isNotEmpty &&
-          _downloadedPath == null &&
-          !_initializing &&
-          !_failed) {
-        unawaited(_downloadImageMedia());
-      }
-      return;
-    }
+    // Raster GIF/WebP tiles are driven by LocalMediaPreviewTile, which owns
+    // visibility detection and the same app-wide two-animation budget.
+    if (!_isVideo) return;
     if (_canAnimate) {
       final providedPath = widget.filePath?.trim() ?? '';
       final hasLocalFile =
@@ -441,7 +392,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         next = VideoPlayerController.networkUrl(uri);
       }
 
-      _hasDecoderSlot = await _GifVideoPlaybackPool.acquire(this);
+      _hasDecoderSlot = await MediaAnimationCoordinator.acquire(this);
       if (!_hasDecoderSlot || !mounted || !_canAnimate) {
         _releaseDecoderSlot();
         return;
@@ -491,13 +442,13 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   void _releaseDecoderSlot() {
     if (!_hasDecoderSlot) return;
     _hasDecoderSlot = false;
-    _GifVideoPlaybackPool.release(this);
+    MediaAnimationCoordinator.release(this);
   }
 
   Future<void> _disposeController() async {
     // Only the decoder belongs to this widget. The shared download continues
     // even when a message scrolls outside the viewport or its tile is disposed.
-    _GifVideoPlaybackPool.cancel(this);
+    MediaAnimationCoordinator.cancel(this);
     final current = _controller;
     _controller = null;
     _ready = false;
@@ -636,6 +587,43 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
     final providedFileExists =
         providedPath.isNotEmpty && File(providedPath).existsSync();
     final localPath = providedFileExists ? providedPath : cachedPath;
+    final mediaName = widget.fileName.toLowerCase();
+    final mediaUrl = widget.url.toLowerCase().split('?').first;
+    final mime = widget.mime.toLowerCase();
+    final isAnimatedRaster = mime == 'image/gif' ||
+        mime == 'image/webp' ||
+        mediaName.endsWith('.gif') ||
+        mediaName.endsWith('.webp') ||
+        mediaUrl.endsWith('.gif') ||
+        mediaUrl.endsWith('.webp');
+
+    if (isAnimatedRaster) {
+      // Explicit manual-download messages remain opt-in. Auto-download and
+      // normal GIF tiles fetch only while their poster tile is visible.
+      if (widget.manualDownload &&
+          (localPath.isEmpty || !File(localPath).existsSync())) {
+        final preview = (widget.previewUrl ?? '').trim();
+        return preview.isNotEmpty ? _buildPoster() : _placeholder(showDownload: true);
+      }
+      return LocalMediaPreviewTile(
+        url: _downloadSource,
+        mime: widget.mime,
+        fileName: widget.fileName,
+        localFilePath: localPath,
+        fit: widget.fit,
+        animate: true,
+        onSourceReady: (path) {
+          if (!mounted || _downloadedPath == path) return;
+          setState(() {
+            _downloadedPath = path;
+            _downloading = false;
+            _failed = false;
+          });
+          widget.onDownloaded?.call(path);
+        },
+      );
+    }
+
     if (localPath.isNotEmpty && File(localPath).existsSync()) {
       return Image.file(
         File(localPath),
@@ -656,8 +644,6 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
       return _placeholder(showDownload: !_downloading);
     }
 
-    // This is the original animated image, not a static preview poster.
-    // Keep the full GIF sharp; blur is reserved for _buildPoster().
     return Image.network(
       widget.url,
       fit: widget.fit,
@@ -672,10 +658,12 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      MediaAnimationCoordinator.setAppActive(true);
       if (mounted) setState(() {});
       _scheduleVisibilityCheck();
       _syncPlayback();
     } else {
+      MediaAnimationCoordinator.setAppActive(false);
       if (_isVideo) unawaited(_disposeController());
       if (mounted) setState(() {});
     }
