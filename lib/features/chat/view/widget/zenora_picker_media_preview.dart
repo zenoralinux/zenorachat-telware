@@ -857,8 +857,8 @@ class _ZenoraPickerVideoPreviewState extends State<ZenoraPickerVideoPreview>
 }
 
 /// Visibility-aware, low-resolution image/GIF/WebP renderer for picker tiles.
-/// Animated frames run while their tile is visible and pause when it leaves
-/// the viewport; there is no fixed global animation lease budget.
+/// Animated frames run only while visible and holding a slot from the shared
+/// priority-bounded image-animation pool.
 class ZenoraPickerImagePreview extends StatefulWidget {
   const ZenoraPickerImagePreview({
     super.key,
