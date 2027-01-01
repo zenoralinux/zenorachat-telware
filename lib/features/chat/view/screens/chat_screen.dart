@@ -1413,6 +1413,15 @@ class _ChatScreen extends ConsumerState<ChatScreen>
     return false;
   }
 
+  bool _handleChatUserScrollUpdate(ScrollUpdateNotification notification) {
+    // Only finger-driven updates on the primary viewport qualify. Programmatic
+    // ensureVisible/animateTo and ballistic updates have no dragDetails.
+    if (notification.depth == 0 && notification.dragDetails != null) {
+      _scheduleAutoHistoryLoadCheck();
+    }
+    return false;
+  }
+
   void _scheduleAutoHistoryLoadCheck() {
     if (!mounted || _autoHistoryLoadInProgress || _historyCheckScheduled) return;
     _historyCheckScheduled = true;
@@ -3379,7 +3388,9 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                                         ),
                                                       ),
                                             )
-                                          : NotificationListener<UserScrollNotification>(
+                                          : NotificationListener<ScrollUpdateNotification>(
+                                              onNotification: _handleChatUserScrollUpdate,
+                                              child: NotificationListener<UserScrollNotification>(
                                       onNotification: _handleChatUserScroll,
                                       child: ChatMessagesList(
                                       key: _chatMessagesListKey,
@@ -3419,6 +3430,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                                           _highlightedPinnedMessageAccentColor,
                                       ),
                                     ),
+                                              ),
                         ),
                         if (replyMessage != null)
                           ReplyEditFieldHeader(
