@@ -108,6 +108,7 @@ class _LocalMediaPreviewTileState extends State<LocalMediaPreviewTile>
   bool _visible = false;
   bool _loading = false;
   bool _failed = false;
+  final Key _visibilityKey = UniqueKey();
   bool _animationActive = false;
   bool _animationRequestPending = false;
 
@@ -308,9 +309,7 @@ class _LocalMediaPreviewTileState extends State<LocalMediaPreviewTile>
   @override
   Widget build(BuildContext context) {
     return VisibilityDetector(
-      key: ValueKey<String>(
-        'picker-preview:${widget.url}:${widget.fileName}',
-      ),
+      key: _visibilityKey,
       onVisibilityChanged: _onVisibilityChanged,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(widget.borderRadius),
