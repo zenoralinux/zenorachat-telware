@@ -135,9 +135,11 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
         ? widget.panelHeight.clamp(200.0, 460.0).toDouble()
         : 280.0;
 
-    return Offstage(
-      offstage: !widget.emojiShowing,
-      child: SizedBox(
+    return TickerMode(
+      enabled: widget.emojiShowing,
+      child: Offstage(
+        offstage: !widget.emojiShowing,
+        child: SizedBox(
         height: panelHeight,
         child: Column(
           children: [
@@ -205,6 +207,7 @@ class _EmojiPickerWidgetState extends State<EmojiPickerWidget>
               ),
             ),
           ],
+          ),
         ),
       ),
     );
