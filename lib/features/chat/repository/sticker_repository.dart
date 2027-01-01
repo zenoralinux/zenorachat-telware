@@ -35,6 +35,9 @@ class StickerRepository {
         name: sticker.name,
         displayName: sticker.displayName,
         url: _client.resolvePublicUrl(sticker.url),
+        previewUrl: sticker.previewUrl.trim().isNotEmpty
+            ? _client.resolvePublicUrl(sticker.previewUrl)
+            : '',
         packSlug: sticker.packSlug,
         packTitle: sticker.packTitle,
       );
