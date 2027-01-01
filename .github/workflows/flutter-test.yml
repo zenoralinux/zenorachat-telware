@@ -12,6 +12,7 @@ on:
       - fix/zenora-voice-video-shared-recording-composer-20261220
       - main
       - feat/zenora-readby-reaction-preview-20261230
+      - perf/zenora-media-lifecycle-offline-cache-20270101
       - fix/zenora-reaction-preview-anchor-card-avatar-cache-20261230
       - fix/zenora-reaction-preview-fixed-anchor-no-dividers-20261230
       - feat/zenora-local-animated-reactions
@@ -186,6 +187,7 @@ jobs:
       - name: Run Zenora sticker and GIF API model regression tests
         run: |
           flutter test test/features/chat/utils/sticker_models_test.dart
+          flutter test test/zenora_animated_media_playback_pool_test.dart
           flutter test test/features/chat/utils/gif_models_test.dart
           flutter test test/features/chat/utils/gif_content_test.dart
 
@@ -333,6 +335,7 @@ jobs:
           test/features/chat/reactions/message_reaction_model_test.dart
           test/features/chat/reactions/zenora_reaction_policy_test.dart
           lib/core/services/zenora_auto_download_coordinator.dart
+          lib/core/services/zenora_animated_media_playback_pool.dart
           lib/core/services/zenora_data_usage_service.dart
           lib/core/services/zenora_api_client.dart
           lib/core/services/socket_service.dart
@@ -353,6 +356,7 @@ jobs:
           lib/features/chat/view/widget/gif_message_widget.dart
           lib/features/chat/repository/sticker_repository.dart
           lib/features/chat/view/widget/sticker_media_preview.dart
+          test/zenora_animated_media_playback_pool_test.dart
           lib/features/chat/view/widget/sticker_pack_sheet.dart
           lib/features/chat/view/widget/emoji_picker_widget.dart
           lib/features/chat/view/widget/attachment_gallery_sheet.dart
