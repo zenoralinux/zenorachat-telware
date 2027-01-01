@@ -7,6 +7,8 @@ abstract final class ZenoraChatSpacing {
   static const double section = 24;
   static const double outer = 32;
   static const double touchTarget = 44;
+  static const double pickerStripHeight = 56;
+  static const double pickerGridInset = 8;
 }
 
 abstract final class ZenoraChatTypeScale {
