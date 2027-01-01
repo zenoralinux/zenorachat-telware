@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:telware_cross_platform/core/theme/zenora_theme_colors.dart';
+import 'package:telware_cross_platform/core/services/zenora_api_client.dart';
 import 'package:telware_cross_platform/features/chat/media_picker/local_media_preview_tile.dart';
 import 'package:telware_cross_platform/features/chat/media_picker/media_preview_cache.dart';
 import 'package:telware_cross_platform/features/chat/models/gif_models.dart';
@@ -191,6 +192,9 @@ class _GifPickerViewState extends State<GifPickerView> {
       _savedError = null;
     });
 
+    // Resolve the persisted PHP cookie before calculating the account cache
+    // directory; otherwise cold-start reads can land in the anonymous folder.
+    await ZenoraApiClient.instance.ensureSessionReady();
     await _readUsage();
     final localSaved = await _readSaved();
     if (!mounted) return;
@@ -285,7 +289,7 @@ class _GifPickerViewState extends State<GifPickerView> {
 
   Future<LocalPickerMedia?> _prepareLocalSource(GifItem gif) {
     return MediaPreviewCache.instance.resolve(
-      url: gif.url,
+      url: gif.downloadUrl.trim().isNotEmpty ? gif.downloadUrl : gif.url,
       mime: gif.mime,
       fileName: gif.name,
       localFilePath: gif.filePath,
@@ -544,7 +548,7 @@ class _GifPickerViewState extends State<GifPickerView> {
                       fit: StackFit.expand,
                       children: [
                         LocalMediaPreviewTile(
-                          url: gif.url,
+                          url: gif.downloadUrl.trim().isNotEmpty ? gif.downloadUrl : gif.url,
                           mime: gif.mime,
                           fileName: gif.name,
                           localFilePath: gif.filePath,
