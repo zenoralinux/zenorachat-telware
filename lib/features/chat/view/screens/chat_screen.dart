@@ -3180,7 +3180,7 @@ class _ChatScreen extends ConsumerState<ChatScreen>
                   surfaceTintColor: Colors.transparent,
                   elevation: 0,
                   scrolledUnderElevation: 0,
-                  toolbarHeight: 64,
+                  toolbarHeight: ZenoraChatSpacing.outer * 2,
                   leading: Padding(
                     padding: const EdgeInsetsDirectional.only(start: 4),
                     child: ZenoraChatGlassIconButton(
