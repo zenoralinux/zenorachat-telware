@@ -325,6 +325,7 @@ class _GifMediaPreviewState extends State<GifMediaPreview>
         _requestingImageAnimationSlot = false;
         _playbackManager.releaseImageAnimation(this);
         if (mounted) setState(() {});
+        Future<void>.delayed(const Duration(milliseconds: 40), _syncPlayback);
       },
     ).then((granted) {
       _requestingImageAnimationSlot = false;
