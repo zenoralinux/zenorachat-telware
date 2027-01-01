@@ -85,6 +85,7 @@ class LocalMediaPreviewTile extends StatefulWidget {
     this.fit = BoxFit.contain,
     this.animate = false,
     this.borderRadius = 0,
+    this.onSourceReady,
   });
 
   final String url;
@@ -94,6 +95,7 @@ class LocalMediaPreviewTile extends StatefulWidget {
   final BoxFit fit;
   final bool animate;
   final double borderRadius;
+  final ValueChanged<String>? onSourceReady;
 
   @override
   State<LocalMediaPreviewTile> createState() => _LocalMediaPreviewTileState();
@@ -176,6 +178,7 @@ class _LocalMediaPreviewTileState extends State<LocalMediaPreviewTile>
       return;
     }
     setState(() => _asset = asset);
+    widget.onSourceReady?.call(asset.sourceFile.path);
     if (_visible) unawaited(_activateAnimation());
   }
 
